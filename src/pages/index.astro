@@ -1,10 +1,14 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { getTacticalStats } from "../lib/tactica";
+
+const { totalAnalisis, totalDisciplinas, totalConceptos } = await getTacticalStats();
+const pad = (n: number): string => String(n).padStart(2, "0");
 
 const stats = [
-  { value: "03", label: "Disciplinas" },
-  { value: "12", label: "Rounds analizados" },
-  { value: "48", label: "Conceptos tácticos" },
+  { value: pad(totalDisciplinas), label: "Disciplinas" },
+  { value: pad(totalAnalisis), label: "Análisis tácticos" },
+  { value: pad(totalConceptos), label: "Conceptos tácticos" },
 ];
 
 const disciplines = [
