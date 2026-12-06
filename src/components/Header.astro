@@ -1,0 +1,234 @@
+---
+interface NavLink {
+  href: string;
+  label: string;
+}
+
+const navLinks: NavLink[] = [
+  { href: "/", label: "Inicio" },
+  { href: "/archivo", label: "Archivo Táctico" },
+  { href: "/glosario", label: "Glosario" },
+  { href: "/acerca", label: "Acerca" },
+];
+
+const disciplines: NavLink[] = [
+  { href: "/disciplina/boxeo", label: "Boxeo" },
+  { href: "/disciplina/mma", label: "MMA" },
+  { href: "/disciplina/kickboxing", label: "Kickboxing" },
+];
+
+// Normaliza la ruta actual (sin barra final, salvo la raíz)
+const currentPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
+
+const isActive = (href: string): boolean =>
+  href === "/" ? currentPath === "/" : currentPath === href || currentPath.startsWith(`${href}/`);
+---
+
+<header class="sticky top-0 z-40 border-b border-border-subtle bg-canvas/85 backdrop-blur-md">
+  <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 md:h-20 lg:px-8">
+    <!-- Marca -->
+    <a href="/" class="group flex items-center gap-3" aria-label="Ring Táctico — Ir al inicio">
+      <svg
+        class="size-9 shrink-0 md:size-10"
+        viewBox="0 0 40 40"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <!-- Octágono / ring -->
+        <path
+          d="M12.3 2h15.4L38 12.3v15.4L27.7 38H12.3L2 27.7V12.3L12.3 2Z"
+          class="stroke-border-subtle transition-colors group-hover:stroke-crimson"
+          stroke-width="2"
+        ></path>
+        <!-- Cuerdas -->
+        <path d="M9 15h22M9 20h22M9 25h22" class="stroke-ink-muted" stroke-width="1.5" stroke-linecap="round"></path>
+        <!-- Vector táctico -->
+        <path d="M11 29 20 11l9 18" class="stroke-crimson" stroke-width="2.5" stroke-linejoin="round"></path>
+        <circle cx="20" cy="11" r="2.5" class="fill-gold"></circle>
+      </svg>
+      <span class="flex flex-col leading-none">
+        <span class="font-display text-xl font-extrabold tracking-wide text-ink md:text-2xl">
+          RING <span class="text-crimson">TÁCTICO</span>
+        </span>
+        <span class="mt-1 font-mono text-xs uppercase tracking-widest text-ink-muted">Análisis de Combate</span>
+      </span>
+    </a>
+
+    <!-- Navegación desktop -->
+    <nav class="hidden items-center gap-1 md:flex" aria-label="Navegación principal">
+      {
+        navLinks.map(({ href, label }) => {
+          const active = isActive(href);
+          return (
+            <a
+              href={href}
+              aria-current={active ? "page" : undefined}
+              class:list={[
+                "relative rounded-md px-3 py-2 text-sm font-semibold transition-colors lg:px-4",
+                active ? "text-ink" : "text-ink-muted hover:text-ink",
+              ]}
+            >
+              {label}
+              {active && <span class="absolute inset-x-3 -bottom-px h-0.5 bg-crimson lg:inset-x-4" aria-hidden="true" />}
+            </a>
+          );
+        })
+      }
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <a
+        href="/archivo"
+        class="hidden items-center gap-2 rounded-md bg-crimson px-4 py-2.5 font-display text-base font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover md:inline-flex"
+      >
+        Explorar análisis
+        <svg class="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </a>
+
+      <!-- Botón menú móvil -->
+      <button
+        type="button"
+        id="menu-toggle"
+        class="inline-flex size-11 items-center justify-center rounded-md border border-border-subtle text-ink transition-colors hover:border-crimson md:hidden"
+        aria-controls="mobile-menu"
+        aria-expanded="false"
+        aria-label="Abrir menú"
+      >
+        <svg class="size-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!--
+  Panel móvil FUERA del <header>: un ancestro con backdrop-filter crea un
+  containing block nuevo y rompe `position: fixed` de los descendientes.
+-->
+<div
+  id="mobile-menu"
+  class="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-canvas md:hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Menú de navegación"
+  hidden
+>
+  <div class="flex h-16 shrink-0 items-center justify-between border-b border-border-subtle px-4 sm:px-6">
+    <span class="font-display text-xl font-extrabold tracking-wide">
+      RING <span class="text-crimson">TÁCTICO</span>
+    </span>
+    <button
+      type="button"
+      id="menu-close"
+      class="inline-flex size-11 items-center justify-center rounded-md border border-border-subtle text-ink transition-colors hover:border-crimson"
+      aria-label="Cerrar menú"
+    >
+      <svg class="size-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+      </svg>
+    </button>
+  </div>
+
+  <nav class="flex flex-1 flex-col px-4 py-8 sm:px-6" aria-label="Navegación móvil">
+    <p class="font-mono text-xs uppercase tracking-widest text-ink-muted">Secciones</p>
+    <ul class="mt-4 flex flex-col">
+      {
+        navLinks.map(({ href, label }, i) => {
+          const active = isActive(href);
+          return (
+            <li class="border-b border-border-subtle">
+              <a
+                href={href}
+                data-menu-link
+                aria-current={active ? "page" : undefined}
+                class:list={[
+                  "flex items-baseline gap-4 py-4 font-display text-4xl font-bold uppercase transition-colors",
+                  active ? "text-ink" : "text-ink-muted hover:text-ink",
+                ]}
+              >
+                <span class:list={["font-mono text-sm", active ? "text-crimson" : "text-border-subtle"]}>
+                  0{i + 1}
+                </span>
+                {label}
+              </a>
+            </li>
+          );
+        })
+      }
+    </ul>
+
+    <p class="mt-10 font-mono text-xs uppercase tracking-widest text-ink-muted">Disciplinas</p>
+    <ul class="mt-4 grid grid-cols-3 gap-2">
+      {
+        disciplines.map(({ href, label }) => (
+          <li>
+            <a
+              href={href}
+              data-menu-link
+              aria-current={isActive(href) ? "page" : undefined}
+              class="flex h-full items-center justify-center rounded-md border border-border-subtle bg-surface px-2 py-4 text-center font-display text-lg font-bold uppercase tracking-wide text-ink transition-colors hover:border-gold hover:text-gold"
+            >
+              {label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <a
+      href="/archivo"
+      data-menu-link
+      class="mt-auto flex items-center justify-center gap-2 rounded-md bg-crimson px-4 py-4 font-display text-xl font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover"
+    >
+      Explorar análisis
+    </a>
+  </nav>
+</div>
+
+<script>
+  const toggle = document.getElementById("menu-toggle");
+  const menu = document.getElementById("mobile-menu");
+  const closeBtn = document.getElementById("menu-close");
+
+  if (toggle && menu && closeBtn) {
+    const lockScroll = (lock: boolean) => {
+      document.documentElement.classList.toggle("overflow-hidden", lock);
+      document.body.classList.toggle("overflow-hidden", lock);
+    };
+
+    const openMenu = () => {
+      menu.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+      lockScroll(true);
+      closeBtn.focus();
+    };
+
+    const closeMenu = (restoreFocus = true) => {
+      if (menu.hidden) return;
+      menu.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      lockScroll(false);
+      if (restoreFocus) toggle.focus();
+    };
+
+    toggle.addEventListener("click", openMenu);
+    closeBtn.addEventListener("click", () => closeMenu());
+
+    menu.querySelectorAll<HTMLAnchorElement>("[data-menu-link]").forEach((link) => {
+      link.addEventListener("click", () => closeMenu(false));
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeMenu();
+    });
+
+    // Si se pasa a breakpoint md (768px) con el menú abierto, se cierra.
+    window.matchMedia("(min-width: 48rem)").addEventListener("change", (event) => {
+      if (event.matches) closeMenu(false);
+    });
+  }
+</script>

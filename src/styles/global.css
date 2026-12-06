@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Ring Táctico — Design tokens (Tailwind CSS v4.3, CSS-first)
+   Cada token genera utilidades automáticamente: bg-canvas, text-ink,
+   border-border-subtle, font-display, etc.
+   ========================================================================== */
+@theme {
+  /* Fondos oscuros */
+  --color-canvas: #09090b;
+  --color-surface: #111114;
+  --color-surface-elevated: #18181c;
+  --color-border-subtle: #27272a;
+
+  /* Acentos de combate */
+  --color-crimson: #dc2626;
+  --color-crimson-hover: #ef4444;
+  --color-gold: #f59e0b;
+
+  /* Tinta */
+  --color-ink: #fafafa;
+  --color-ink-muted: #a1a1aa;
+
+  /* Tipografía */
+  --font-display: "Barlow Condensed", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: var(--color-crimson);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-crimson);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}

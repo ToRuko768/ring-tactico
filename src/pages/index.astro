@@ -1,11 +1,86 @@
 ---
-import Welcome from '../components/Welcome.astro';
-import Layout from '../layouts/Layout.astro';
+import BaseLayout from "../layouts/BaseLayout.astro";
 
-// Welcome to Astro! Wondering what to do next? Check out the Astro documentation at https://docs.astro.build
-// Don't want to use any of this? Delete everything in this file, the `assets`, `components`, and `layouts` directories, and start fresh.
+const stats = [
+  { value: "03", label: "Disciplinas" },
+  { value: "12", label: "Rounds analizados" },
+  { value: "48", label: "Conceptos tácticos" },
+];
+
+const disciplines = [
+  { href: "/disciplina/boxeo", name: "Boxeo", tag: "Distancia · Jab · Contragolpe" },
+  { href: "/disciplina/mma", name: "MMA", tag: "Transiciones · Clinch · Suelo" },
+  { href: "/disciplina/kickboxing", name: "Kickboxing", tag: "Patadas · Ritmo · Combinaciones" },
+];
 ---
 
-<Layout>
-	<Welcome />
-</Layout>
+<BaseLayout title="Ring Táctico — Análisis de Combate" description="Análisis táctico editorial de boxeo, MMA y kickboxing.">
+  <section class="relative overflow-hidden border-b border-border-subtle">
+    <div class="pointer-events-none absolute inset-0 bg-linear-to-br from-crimson/10 via-transparent to-transparent" aria-hidden="true"></div>
+
+    <div class="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-24 lg:px-8 lg:py-32">
+      <p class="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 py-1 font-mono text-xs uppercase tracking-widest text-ink-muted">
+        <span class="size-2 rounded-full bg-crimson" aria-hidden="true"></span>
+        Edición 2026 · Round 01
+      </p>
+
+      <h1 class="mt-6 max-w-5xl font-display text-6xl font-extrabold uppercase leading-none tracking-tight sm:text-7xl lg:text-9xl">
+        Cada golpe <br class="hidden sm:block" />
+        es una <span class="text-crimson">decisión</span>
+      </h1>
+
+      <p class="mt-6 max-w-2xl text-base leading-relaxed text-ink-muted md:text-lg">
+        Desglosamos la estrategia detrás de los combates más relevantes: control de distancia, lectura de patrones y
+        ajustes entre rounds. Análisis editorial para quienes ven el combate como un juego de ajedrez a alta velocidad.
+      </p>
+
+      <div class="mt-10 flex flex-col gap-3 sm:flex-row">
+        <a
+          href="/archivo"
+          class="inline-flex items-center justify-center rounded-md bg-crimson px-6 py-3.5 font-display text-lg font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover"
+        >
+          Ver archivo táctico
+        </a>
+        <a
+          href="/glosario"
+          class="inline-flex items-center justify-center rounded-md border border-border-subtle bg-surface px-6 py-3.5 font-display text-lg font-bold uppercase tracking-wider text-ink transition-colors hover:border-gold hover:text-gold"
+        >
+          Glosario
+        </a>
+      </div>
+
+      <dl class="mt-16 grid grid-cols-3 gap-4 border-t border-border-subtle pt-8 md:max-w-xl">
+        {
+          stats.map(({ value, label }) => (
+            <div class="flex flex-col-reverse">
+              <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">{label}</dt>
+              <dd class="mb-1 font-display text-4xl font-extrabold text-gold md:text-5xl">{value}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-7xl px-4 py-16 sm:px-6 md:py-20 lg:px-8">
+    <h2 class="font-mono text-xs uppercase tracking-widest text-ink-muted">Disciplinas</h2>
+    <ul class="mt-6 grid gap-4 md:grid-cols-3">
+      {
+        disciplines.map(({ href, name, tag }) => (
+          <li>
+            <a
+              href={href}
+              class="group flex h-full flex-col justify-between gap-8 rounded-lg border border-border-subtle bg-surface p-6 transition-colors hover:border-crimson hover:bg-surface-elevated"
+            >
+              <span class="font-mono text-xs text-ink-muted">{tag}</span>
+              <span class="flex items-end justify-between font-display text-4xl font-extrabold uppercase">
+                {name}
+                <span class="text-crimson transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>

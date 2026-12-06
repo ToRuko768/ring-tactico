@@ -1,0 +1,72 @@
+---
+const navLinks = [
+  { href: "/", label: "Inicio" },
+  { href: "/archivo", label: "Archivo Táctico" },
+  { href: "/glosario", label: "Glosario" },
+  { href: "/acerca", label: "Acerca" },
+];
+
+const disciplines = [
+  { href: "/disciplina/boxeo", label: "Boxeo" },
+  { href: "/disciplina/mma", label: "MMA" },
+  { href: "/disciplina/kickboxing", label: "Kickboxing" },
+];
+
+const year = new Date().getFullYear();
+---
+
+<footer class="border-t border-border-subtle bg-surface">
+  <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+    <div class="grid gap-10 md:grid-cols-12">
+      <div class="md:col-span-6 lg:col-span-5">
+        <p class="font-display text-3xl font-extrabold tracking-wide">
+          RING <span class="text-crimson">TÁCTICO</span>
+        </p>
+        <p class="mt-4 max-w-md text-sm leading-relaxed text-ink-muted">
+          Plataforma editorial de análisis táctico de deportes de combate. Desglosamos guardias, distancias,
+          patrones y ajustes en boxeo, MMA y kickboxing para entender lo que ocurre entre cuerdas.
+        </p>
+      </div>
+
+      <nav class="md:col-span-3" aria-label="Navegación del pie">
+        <h2 class="font-mono text-xs uppercase tracking-widest text-ink-muted">Navegación</h2>
+        <ul class="mt-4 space-y-3">
+          {
+            navLinks.map(({ href, label }) => (
+              <li>
+                <a href={href} class="text-sm font-medium text-ink transition-colors hover:text-crimson-hover">
+                  {label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+
+      <nav class="md:col-span-3 lg:col-span-4" aria-label="Disciplinas">
+        <h2 class="font-mono text-xs uppercase tracking-widest text-ink-muted">Disciplinas</h2>
+        <ul class="mt-4 space-y-3">
+          {
+            disciplines.map(({ href, label }) => (
+              <li>
+                <a href={href} class="text-sm font-medium text-ink transition-colors hover:text-gold">
+                  {label}
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+    </div>
+
+    <div
+      class="mt-12 flex flex-col gap-3 border-t border-border-subtle pt-6 font-mono text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p>&copy; {year} Ring Táctico. Proyecto académico.</p>
+      <p>
+        Construido con <a href="https://astro.build" class="text-ink hover:text-crimson-hover">Astro</a> +
+        <a href="https://tailwindcss.com" class="text-ink hover:text-crimson-hover">Tailwind CSS v4.3</a>
+      </p>
+    </div>
+  </div>
+</footer>
