@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import { ClientRouter } from "astro:transitions";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 
@@ -37,6 +38,8 @@ const fullTitle = title.includes("Ring Táctico") ? title : `${title} | Ring Tá
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     />
+
+    <ClientRouter />
   </head>
   <body class="flex min-h-dvh flex-col bg-canvas font-sans text-ink antialiased">
     <a
@@ -50,5 +53,48 @@ const fullTitle = title.includes("Ring Táctico") ? title : `${title} | Ring Tá
       <slot />
     </main>
     <Footer />
+
+    <script>
+      /*
+       * Scroll Reveal: añade `.is-visible` a cada [data-reveal] al entrar en
+       * pantalla. `data-reveal-delay` (ms) escalona la aparición.
+       * Se reinicia en cada `astro:page-load` (carga inicial + navegación).
+       */
+      let observer: IntersectionObserver | undefined;
+      const MAX_DELAY_MS = 1200;
+
+      function initReveal() {
+        observer?.disconnect();
+
+        const items = document.querySelectorAll<HTMLElement>("[data-reveal]:not(.is-visible)");
+        if (items.length === 0) return;
+
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduceMotion || !("IntersectionObserver" in window)) {
+          items.forEach((el) => el.classList.add("is-visible"));
+          return;
+        }
+
+        observer = new IntersectionObserver(
+          (entries, obs) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              const el = entry.target as HTMLElement;
+              const delay = Number.parseInt(el.dataset.revealDelay ?? "", 10);
+              if (Number.isFinite(delay) && delay > 0) {
+                el.style.setProperty("--reveal-delay", `${Math.min(delay, MAX_DELAY_MS)}ms`);
+              }
+              el.classList.add("is-visible");
+              obs.unobserve(el);
+            }
+          },
+          { rootMargin: "0px 0px -8% 0px", threshold: 0.12 },
+        );
+
+        items.forEach((el) => observer?.observe(el));
+      }
+
+      document.addEventListener("astro:page-load", initReveal);
+    </script>
   </body>
 </html>

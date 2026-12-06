@@ -8,17 +8,21 @@ export type GlosarioEntry = CollectionEntry<"glosario">;
    Metadatos de disciplinas
    Las clases de acento se escriben completas para que Tailwind v4 las detecte.
    -------------------------------------------------------------------------- */
+export type AccentKey = "crimson" | "gold" | "ink";
+
 export interface DisciplineMeta {
   slug: Discipline;
   name: string;
   shortName: string;
   description: string;
   tacticalFocus: string[];
+  accentKey: AccentKey;
   accent: {
     text: string;
     border: string;
     bg: string;
     hoverBorder: string;
+    groupHoverText: string;
   };
 }
 
@@ -30,11 +34,13 @@ export const DISCIPLINES_MAP: Readonly<Record<Discipline, DisciplineMeta>> = {
     description:
       "El ajedrez de los puños: distancia, ángulos y timing reducidos a dos herramientas y un cuadrilátero de seis metros.",
     tacticalFocus: ["Control de distancia", "Trabajo de jab", "Corte de ring", "Contragolpe"],
+    accentKey: "crimson",
     accent: {
       text: "text-crimson",
-      border: "border-crimson",
+      border: "border-crimson/40",
       bg: "bg-crimson/10",
-      hoverBorder: "hover:border-crimson",
+      hoverBorder: "hover:border-crimson/60",
+      groupHoverText: "group-hover:text-crimson",
     },
   },
   mma: {
@@ -44,11 +50,13 @@ export const DISCIPLINES_MAP: Readonly<Record<Discipline, DisciplineMeta>> = {
     description:
       "El sistema más abierto del combate: la amenaza del derribo redefine cada intercambio de golpes y la jaula se convierte en un arma.",
     tacticalFocus: ["Presión de jaula", "Amenaza de derribo", "Patadas bajas", "Transiciones"],
+    accentKey: "gold",
     accent: {
       text: "text-gold",
-      border: "border-gold",
+      border: "border-gold/40",
       bg: "bg-gold/10",
-      hoverBorder: "hover:border-gold",
+      hoverBorder: "hover:border-gold/60",
+      groupHoverText: "group-hover:text-gold",
     },
   },
   kickboxing: {
@@ -58,11 +66,13 @@ export const DISCIPLINES_MAP: Readonly<Record<Discipline, DisciplineMeta>> = {
     description:
       "Cuatro extremidades y la distancia más larga del striking: combinaciones de golpe y patada, ritmo y gestión del castigo acumulado.",
     tacticalFocus: ["Gestión de distancia", "Low kick", "Fintas de nivel", "Volumen"],
+    accentKey: "ink",
     accent: {
       text: "text-ink",
-      border: "border-ink",
+      border: "border-ink/40",
       bg: "bg-ink/10",
-      hoverBorder: "hover:border-ink",
+      hoverBorder: "hover:border-ink/60",
+      groupHoverText: "group-hover:text-ink",
     },
   },
 };
@@ -75,6 +85,17 @@ export function isDiscipline(value: unknown): value is Discipline {
 export function getDisciplineMeta(value: unknown): DisciplineMeta | undefined {
   return isDiscipline(value) ? DISCIPLINES_MAP[value] : undefined;
 }
+
+/* --------------------------------------------------------------------------
+   Formato
+   -------------------------------------------------------------------------- */
+const dateFormatter = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", year: "numeric" });
+
+export function formatDate(date: Date): string {
+  return Number.isNaN(date.getTime()) ? "" : dateFormatter.format(date);
+}
+
+export const padNumber = (n: number): string => String(Math.max(0, Math.trunc(n))).padStart(2, "0");
 
 /* --------------------------------------------------------------------------
    Utilidades internas
@@ -102,6 +123,14 @@ export async function getAllAnalisis(): Promise<AnalisisEntry[]> {
 export async function getFeaturedAnalisis(): Promise<AnalisisEntry[]> {
   const entries = await getAllAnalisis();
   return entries.filter((entry) => entry.data.featured);
+}
+
+/** Conteo real de análisis por disciplina (incluye disciplinas con 0). */
+export async function getDisciplineCounts(): Promise<Record<Discipline, number>> {
+  const counts = Object.fromEntries(DISCIPLINES.map((d) => [d, 0])) as Record<Discipline, number>;
+  const entries = await getCollection("analisis");
+  for (const entry of entries) counts[entry.data.discipline] += 1;
+  return counts;
 }
 
 export async function getAnalisisByDiscipline(discipline: string): Promise<AnalisisEntry[]> {
@@ -157,6 +186,23 @@ export async function getGlossaryTermsForAnalisis(entry: AnalisisEntry): Promise
   const terms = await getCollection("glosario");
   const byId = new Map(terms.map((t) => [t.id, t]));
   return refs.map((id) => byId.get(id)).filter((t): t is GlosarioEntry => t !== undefined);
+}
+
+export interface GlossaryUsage {
+  entry: GlosarioEntry;
+  count: number;
+}
+
+/** Términos del glosario ordenados por número de análisis que los citan (desc). */
+export async function getGlossaryUsage(): Promise<GlossaryUsage[]> {
+  const [terms, analisis] = await Promise.all([getAllGlosario(), getCollection("analisis")]);
+  const counts = new Map<string, number>();
+  for (const entry of analisis) {
+    for (const ref of entry.data.glossaryRefs) counts.set(ref, (counts.get(ref) ?? 0) + 1);
+  }
+  return terms
+    .map((entry) => ({ entry, count: counts.get(entry.id) ?? 0 }))
+    .sort((a, b) => b.count - a.count || byTermAsc(a.entry, b.entry));
 }
 
 export async function getAnalisisByGlossaryTerm(termId: string): Promise<AnalisisEntry[]> {

@@ -190,20 +190,39 @@ const isActive = (href: string): boolean =>
 </div>
 
 <script>
-  const toggle = document.getElementById("menu-toggle");
-  const menu = document.getElementById("mobile-menu");
-  const closeBtn = document.getElementById("menu-close");
+  /*
+   * Con <ClientRouter /> este módulo se ejecuta una sola vez, pero el DOM del
+   * header se reemplaza en cada navegación. Por eso la inicialización vive en
+   * `astro:page-load` y un AbortController elimina los listeners anteriores
+   * (incluidos los de document/window) para no duplicarlos.
+   */
+  let controller: AbortController | undefined;
 
-  if (toggle && menu && closeBtn) {
-    const lockScroll = (lock: boolean) => {
-      document.documentElement.classList.toggle("overflow-hidden", lock);
-      document.body.classList.toggle("overflow-hidden", lock);
-    };
+  const setScrollLock = (lock: boolean) => {
+    document.documentElement.classList.toggle("overflow-hidden", lock);
+    document.body.classList.toggle("overflow-hidden", lock);
+  };
+
+  function initMobileMenu() {
+    controller?.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+
+    setScrollLock(false);
+
+    const toggle = document.getElementById("menu-toggle");
+    const menu = document.getElementById("mobile-menu");
+    const closeBtn = document.getElementById("menu-close");
+    if (!toggle || !menu || !closeBtn) return;
+
+    menu.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
 
     const openMenu = () => {
       menu.hidden = false;
       toggle.setAttribute("aria-expanded", "true");
-      lockScroll(true);
+      toggle.setAttribute("aria-label", "Cerrar menú");
+      setScrollLock(true);
       closeBtn.focus();
     };
 
@@ -211,24 +230,54 @@ const isActive = (href: string): boolean =>
       if (menu.hidden) return;
       menu.hidden = true;
       toggle.setAttribute("aria-expanded", "false");
-      lockScroll(false);
+      toggle.setAttribute("aria-label", "Abrir menú");
+      setScrollLock(false);
       if (restoreFocus) toggle.focus();
     };
 
-    toggle.addEventListener("click", openMenu);
-    closeBtn.addEventListener("click", () => closeMenu());
+    toggle.addEventListener("click", openMenu, { signal });
+    closeBtn.addEventListener("click", () => closeMenu(), { signal });
 
     menu.querySelectorAll<HTMLAnchorElement>("[data-menu-link]").forEach((link) => {
-      link.addEventListener("click", () => closeMenu(false));
+      link.addEventListener("click", () => closeMenu(false), { signal });
     });
 
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") closeMenu();
-    });
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (menu.hidden) return;
+        if (event.key === "Escape") {
+          closeMenu();
+          return;
+        }
+        // Trampa de foco: Tab no sale del diálogo mientras está abierto.
+        if (event.key === "Tab") {
+          const focusables = menu.querySelectorAll<HTMLElement>("a[href], button:not([disabled])");
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      },
+      { signal },
+    );
 
-    // Si se pasa a breakpoint md (768px) con el menú abierto, se cierra.
-    window.matchMedia("(min-width: 48rem)").addEventListener("change", (event) => {
-      if (event.matches) closeMenu(false);
-    });
+    // Al pasar a ≥768px con el menú abierto, se cierra.
+    window.matchMedia("(min-width: 48rem)").addEventListener(
+      "change",
+      (event) => {
+        if (event.matches) closeMenu(false);
+      },
+      { signal },
+    );
   }
+
+  document.addEventListener("astro:page-load", initMobileMenu);
+  document.addEventListener("astro:before-swap", () => setScrollLock(false));
 </script>

@@ -1,0 +1,474 @@
+---
+/**
+ * Diagramas tácticos SVG originales (vista cenital o por niveles).
+ * Cada tipo se describe como una "escena" de datos que un único renderer
+ * convierte en SVG: sin imágenes externas, 0 recursos rotos en producción.
+ *
+ * Convenciones visuales:
+ *  · A (nodo relleno, acento)  = protagonista del estudio
+ *  · B (nodo hueco, gris)      = rival
+ *  · Línea punteada animada    = desplazamiento / amenaza
+ *  · Línea sólida con flecha   = golpe
+ */
+import type { DiagramType } from "../lib/taxonomia";
+import type { AccentKey } from "../lib/tactica";
+
+interface Props {
+  type: DiagramType;
+  accent?: AccentKey;
+  compact?: boolean;
+  class?: string;
+}
+
+const { type, accent = "crimson", compact = false, class: className } = Astro.props;
+
+type Pt = readonly [number, number];
+type Tone = "accent" | "muted";
+
+interface Scene {
+  arena: "square" | "octagon" | "levels" | "open";
+  zones?: string[];
+  guides?: { d: string; dashed?: boolean }[];
+  waves?: { d: string; opacity: number; width?: number }[];
+  flows?: { d: string; head?: [Pt, Pt]; tone?: Tone }[];
+  strikes?: { d: string; head: [Pt, Pt]; tone?: Tone }[];
+  ghosts?: Pt[];
+  blocks?: Pt[];
+  feet?: { at: Pt; rotate: number; role: "A" | "B" }[];
+  impacts?: Pt[];
+  nodes?: { at: Pt; role: "A" | "B" }[];
+  labels?: { at: Pt; text: string; anchor?: "start" | "middle" | "end"; tone?: Tone; detail?: boolean }[];
+}
+
+/* ---------- Geometría ---------- */
+const f = (n: number): string => n.toFixed(1);
+
+const arrowHead = ([fx, fy]: Pt, [tx, ty]: Pt, size = 6): string => {
+  const a = Math.atan2(ty - fy, tx - fx);
+  const p = (ang: number) => `${f(tx - size * Math.cos(ang))},${f(ty - size * Math.sin(ang))}`;
+  return `M${p(a - 0.5)} L${f(tx)},${f(ty)} L${p(a + 0.5)}`;
+};
+
+const cross = ([x, y]: Pt, s = 4): string => `M${x - s},${y - s} L${x + s},${y + s} M${x + s},${y - s} L${x - s},${y + s}`;
+
+const arc = (cx: number, cy: number, r: number, fromDeg: number, toDeg: number): string => {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const x1 = cx + r * Math.cos(rad(fromDeg));
+  const y1 = cy + r * Math.sin(rad(fromDeg));
+  const x2 = cx + r * Math.cos(rad(toDeg));
+  const y2 = cy + r * Math.sin(rad(toDeg));
+  return `M${f(x1)},${f(y1)} A${r},${r} 0 0 1 ${f(x2)},${f(y2)}`;
+};
+
+const circlePath = (cx: number, cy: number, r: number): string =>
+  `M${cx - r},${cy} a${r},${r} 0 1,0 ${r * 2},0 a${r},${r} 0 1,0 ${-r * 2},0`;
+
+const octagonPoints = Array.from({ length: 8 }, (_, i) => {
+  const a = ((22.5 + i * 45) * Math.PI) / 180;
+  return `${f(160 + 84 * Math.cos(a))},${f(100 + 84 * Math.sin(a))}`;
+}).join(" ");
+
+/* ---------- Escenas ---------- */
+const SCENES: Record<DiagramType, Scene> = {
+  pendulo: {
+    arena: "square",
+    guides: [
+      { d: circlePath(130, 100, 42), dashed: true },
+      { d: "M130,166 H178 M130,162 V170 M178,162 V170" },
+    ],
+    flows: [{ d: "M205,62 Q151,100 205,138", head: [[151, 100], [205, 138]] }],
+    strikes: [{ d: "M170,100 H140", head: [[170, 100], [140, 100]] }],
+    ghosts: [[205, 62]],
+    nodes: [
+      { at: [130, 100], role: "B" },
+      { at: [178, 100], role: "A" },
+    ],
+    labels: [
+      { at: [130, 52], text: "ALCANCE B", anchor: "middle" },
+      { at: [196, 60], text: "ENTRA", anchor: "end", tone: "accent" },
+      { at: [196, 146], text: "SALE 45°", anchor: "end", tone: "accent" },
+      { at: [155, 93], text: "JAB", anchor: "middle", tone: "accent" },
+      { at: [154, 159], text: "DISTANCIA ÓPTIMA", anchor: "middle", detail: true },
+    ],
+  },
+
+  "corte-ring": {
+    arena: "square",
+    zones: ["M240,20 H150 L165,105 L240,118 Z"],
+    flows: [
+      { d: "M110,152 L158,111", head: [[110, 152], [158, 111]] },
+      { d: "M204,49 L162,35", head: [[204, 49], [162, 35]], tone: "muted" },
+      { d: "M215,60 L225,102", head: [[215, 60], [225, 102]], tone: "muted" },
+    ],
+    strikes: [{ d: "M171,99 L204,60", head: [[171, 99], [204, 60]] }],
+    blocks: [
+      [155, 33],
+      [227, 110],
+    ],
+    nodes: [
+      { at: [212, 52], role: "B" },
+      { at: [165, 105], role: "A" },
+    ],
+    labels: [
+      { at: [96, 168], text: "CORTE DIAGONAL", tone: "accent" },
+      { at: [240, 13], text: "ESQUINA", anchor: "end" },
+      { at: [96, 50], text: "SALIDA CERRADA", detail: true },
+      { at: [236, 132], text: "ZONA CERRADA", anchor: "end", tone: "accent" },
+    ],
+  },
+
+  "trampa-finta": {
+    arena: "levels",
+    zones: ["M60,30 H260 V70 H60 Z"],
+    guides: [{ d: "M228,58 V140", dashed: true }],
+    flows: [{ d: "M92,106 Q150,140 214,146", head: [[150, 140], [214, 146]] }],
+    strikes: [
+      { d: "M92,94 Q150,56 216,52", head: [[150, 56], [216, 52]] },
+      { d: "M244,60 V84", head: [[244, 60], [244, 84]], tone: "muted" },
+    ],
+    ghosts: [
+      [228, 98],
+      [228, 148],
+    ],
+    impacts: [[228, 50]],
+    nodes: [{ at: [84, 100], role: "A" }],
+    labels: [
+      { at: [64, 42], text: "CABEZA" },
+      { at: [64, 82], text: "TORSO" },
+      { at: [64, 134], text: "PIERNAS" },
+      { at: [150, 50], text: "2 · GOLPE ARRIBA", anchor: "middle", tone: "accent" },
+      { at: [150, 158], text: "1 · FINTA ABAJO", anchor: "middle", tone: "accent" },
+      { at: [252, 76], text: "GUARDIA BAJA", detail: true },
+    ],
+  },
+
+  "presion-jaula": {
+    arena: "octagon",
+    zones: ["M237.6,67.9 L237.6,132.1 L206,142 L206,58 Z"],
+    waves: [14, 22, 30].map((r, i) => ({ d: arc(180, 100, r, -40, 40), opacity: 0.9 - i * 0.28 })),
+    flows: [
+      { d: "M106,138 L168,106", head: [[106, 138], [168, 106]] },
+      { d: "M218,92 L197,46", head: [[218, 92], [197, 46]], tone: "muted" },
+      { d: "M218,108 L197,154", head: [[218, 108], [197, 154]], tone: "muted" },
+    ],
+    blocks: [
+      [194, 39],
+      [194, 161],
+    ],
+    nodes: [
+      { at: [222, 100], role: "B" },
+      { at: [180, 100], role: "A" },
+    ],
+    labels: [
+      { at: [252, 72], text: "PRESIÓN", tone: "accent" },
+      { at: [252, 132], text: "MALLA" },
+      { at: [112, 158], text: "PASOS DE CORTE", tone: "accent", detail: true },
+    ],
+  },
+
+  "low-kick": {
+    arena: "open",
+    waves: [
+      { d: "M262,44 V38", opacity: 0.35, width: 3 },
+      { d: "M269,44 V33", opacity: 0.65, width: 3 },
+      { d: "M276,44 V28", opacity: 1, width: 3 },
+    ],
+    guides: [{ d: "M122,90 L192,86", dashed: true }],
+    strikes: [{ d: "M100,130 C132,176 196,140 192,96", head: [[196, 140], [192, 96]] }],
+    feet: [
+      { at: [122, 90], rotate: -15, role: "A" },
+      { at: [96, 122], rotate: -15, role: "A" },
+      { at: [192, 86], rotate: 15, role: "B" },
+      { at: [220, 118], rotate: 15, role: "B" },
+    ],
+    impacts: [[192, 86]],
+    labels: [
+      { at: [108, 72], text: "GUARDIA A", anchor: "middle" },
+      { at: [232, 142], text: "GUARDIA B", anchor: "middle" },
+      { at: [192, 70], text: "PANTORRILLA", anchor: "middle", tone: "accent" },
+      { at: [284, 58], text: "DAÑO ACUMULADO", anchor: "end", detail: true },
+    ],
+  },
+
+  contragolpe: {
+    arena: "square",
+    guides: [
+      { d: "M175,92 V108" },
+      { d: circlePath(184, 100, 7), dashed: true },
+      { d: "M100,166 H220 M110,162 V170 M160,162 V170 M210,162 V170" },
+    ],
+    flows: [{ d: "M188,116 H202", head: [[188, 116], [202, 116]] }],
+    strikes: [
+      { d: "M143,100 H170", head: [[143, 100], [170, 100]], tone: "muted" },
+      { d: "M195,92 Q168,60 143,92", head: [[168, 60], [143, 92]] },
+    ],
+    nodes: [
+      { at: [135, 100], role: "B" },
+      { at: [206, 100], role: "A" },
+    ],
+    labels: [
+      { at: [175, 86], text: "CORTO", anchor: "middle" },
+      { at: [168, 56], text: "CONTRA", anchor: "middle", tone: "accent" },
+      { at: [195, 128], text: "PULL", anchor: "middle", tone: "accent" },
+      { at: [110, 156], text: "1·ATAQUE", anchor: "middle", detail: true },
+      { at: [160, 156], text: "2·PULL", anchor: "middle", detail: true },
+      { at: [210, 156], text: "3·CONTRA", anchor: "middle", detail: true },
+    ],
+  },
+};
+
+const META: Record<DiagramType, { code: string; label: string; caption: string }> = {
+  pendulo: {
+    code: "RT-01",
+    label: "Péndulo",
+    caption: "Entrada corta con jab o 1-2 y salida en diagonal fuera del alcance rival.",
+  },
+  "corte-ring": {
+    code: "RT-02",
+    label: "Corte de ring",
+    caption: "Desplazamiento diagonal que cierra las salidas y empuja al rival a la esquina.",
+  },
+  "trampa-finta": {
+    code: "RT-03",
+    label: "Trampa de finta",
+    caption: "Amenaza creíble en un nivel para abrir el hueco en otro.",
+  },
+  "presion-jaula": {
+    code: "RT-04",
+    label: "Presión de jaula",
+    caption: "Avance que lleva al rival a la malla y anula su retroceso.",
+  },
+  "low-kick": {
+    code: "RT-05",
+    label: "Low kick",
+    caption: "Castigo acumulado a la pierna adelantada para anular la movilidad rival.",
+  },
+  contragolpe: {
+    code: "RT-06",
+    label: "Contragolpe",
+    caption: "El ataque rival se queda corto y la respuesta llega en el mismo tiempo.",
+  },
+};
+
+// Caso borde: tipo desconocido en runtime → escena vacía con aviso, nunca un error.
+const scene: Scene = SCENES[type] ?? {
+  arena: "open",
+  labels: [{ at: [160, 104], text: "DIAGRAMA NO DISPONIBLE", anchor: "middle" }],
+};
+const meta = META[type] ?? { code: "RT-00", label: "Diagrama", caption: "Diagrama táctico no disponible." };
+
+const accentClass = { crimson: "text-crimson", gold: "text-gold", ink: "text-ink" }[accent] ?? "text-crimson";
+const labels = (scene.labels ?? []).filter((l) => !(compact && l.detail));
+const strokeTone = (tone: Tone = "accent") => (tone === "accent" ? undefined : "stroke-ink-muted");
+---
+
+<figure class:list={["relative overflow-hidden bg-canvas bg-tactical-grid", accentClass, className]}>
+  <svg
+    viewBox="0 0 320 200"
+    class="block h-auto w-full"
+    role="img"
+    aria-label={`Diagrama táctico ${meta.code}: ${meta.label}. ${meta.caption}`}
+    fill="none"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <!-- Marcas de plano técnico -->
+    <path d="M8 22V8h14M298 8h14v14M312 178v14h-14M22 192H8v-14" class="stroke-border-subtle" stroke-width="1.5"></path>
+    {
+      !compact && (
+        <g class="font-mono" font-size="8">
+          <text x="16" y="24" class="fill-ink-muted" letter-spacing="1">
+            {meta.code}
+          </text>
+          <text x="304" y="24" text-anchor="end" fill="currentColor" letter-spacing="1">
+            {meta.label.toUpperCase()}
+          </text>
+        </g>
+      )
+    }
+
+    <!-- Arena -->
+    {
+      scene.arena === "square" && (
+        <g class="stroke-border-subtle">
+          <rect x="80" y="20" width="160" height="160" stroke-width="1.5" />
+          <rect x="88" y="28" width="144" height="144" stroke-width="1" stroke-dasharray="2 4" />
+          <path d="M156 100h8M160 96v8" stroke-width="1" />
+          <g class="fill-border-subtle" stroke="none">
+            <rect x="77" y="17" width="6" height="6" />
+            <rect x="237" y="17" width="6" height="6" />
+            <rect x="77" y="177" width="6" height="6" />
+            <rect x="237" y="177" width="6" height="6" />
+          </g>
+        </g>
+      )
+    }
+    {
+      scene.arena === "octagon" && (
+        <g class="stroke-border-subtle">
+          <polygon points={octagonPoints} stroke-width="1.5" />
+          <circle cx="160" cy="100" r="28" stroke-width="1" stroke-dasharray="2 4" />
+          <path d="M156 100h8M160 96v8" stroke-width="1" />
+        </g>
+      )
+    }
+    {
+      scene.arena === "levels" && (
+        <g class="stroke-border-subtle" stroke-width="1">
+          <path d="M60 30H260M60 175H260" />
+          <path d="M60 70H260M60 122H260" stroke-dasharray="3 4" />
+        </g>
+      )
+    }
+    {
+      scene.arena === "open" && (
+        <g class="stroke-border-subtle" stroke-width="1">
+          <circle cx="160" cy="104" r="80" stroke-dasharray="2 4" />
+          <path d="M156 104h8M160 100v8" />
+        </g>
+      )
+    }
+
+    <!-- Zonas de presión -->
+    {scene.zones?.map((d) => <path d={d} fill="currentColor" fill-opacity="0.08" stroke="none" />)}
+
+    <!-- Guías neutras -->
+    {
+      scene.guides?.map(({ d, dashed }) => (
+        <path d={d} class="stroke-ink-muted" stroke-opacity="0.45" stroke-width="1" stroke-dasharray={dashed ? "3 4" : undefined} />
+      ))
+    }
+
+    <!-- Ondas / indicadores -->
+    {
+      scene.waves?.map(({ d, opacity, width }) => (
+        <path d={d} stroke="currentColor" stroke-opacity={opacity} stroke-width={width ?? 1.5} />
+      ))
+    }
+
+    <!-- Desplazamientos (punteado animado) -->
+    {
+      scene.flows?.map(({ d, head, tone }) => (
+        <g class={strokeTone(tone)} stroke={tone === "muted" ? undefined : "currentColor"} stroke-width="1.5">
+          <path d={d} class="tactical-flow" stroke-dasharray="4 5" />
+          {head && <path d={arrowHead(head[0], head[1])} />}
+        </g>
+      ))
+    }
+
+    <!-- Golpes (trazo dibujado) -->
+    {
+      scene.strikes?.map(({ d, head, tone }) => (
+        <g class={strokeTone(tone)} stroke={tone === "muted" ? undefined : "currentColor"} stroke-width="2">
+          <path d={d} pathLength="1" class="tactical-draw" />
+          <path d={arrowHead(head[0], head[1], 7)} class="tactical-head" />
+        </g>
+      ))
+    }
+
+    <!-- Bloqueos -->
+    {scene.blocks?.map((p) => <path d={cross(p)} stroke="currentColor" stroke-width="1.75" />)}
+
+    <!-- Posiciones previas / objetivos -->
+    {
+      scene.ghosts?.map(([x, y]) => (
+        <circle cx={x} cy={y} r="6" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.25" stroke-dasharray="2 3" />
+      ))
+    }
+
+    <!-- Apoyos (vista cenital de pies) -->
+    {
+      scene.feet?.map(({ at: [x, y], rotate, role }) =>
+        role === "A" ? (
+          <ellipse cx={x} cy={y} rx="9" ry="5" transform={`rotate(${rotate} ${x} ${y})`} fill="currentColor" fill-opacity="0.85" />
+        ) : (
+          <ellipse
+            cx={x}
+            cy={y}
+            rx="9"
+            ry="5"
+            transform={`rotate(${rotate} ${x} ${y})`}
+            class="fill-surface stroke-ink-muted"
+            stroke-width="1.5"
+          />
+        ),
+      )
+    }
+
+    <!-- Impactos -->
+    {
+      scene.impacts?.map(([x, y]) => (
+        <g>
+          <circle cx={x} cy={y} r="11" stroke="currentColor" stroke-opacity="0.3" stroke-width="1" />
+          <circle cx={x} cy={y} r="5" stroke="currentColor" stroke-width="1.5" class="tactical-pulse" />
+          <circle cx={x} cy={y} r="3.5" fill="currentColor" />
+        </g>
+      ))
+    }
+
+    <!-- Peleadores -->
+    {
+      scene.nodes?.map(({ at: [x, y], role }) =>
+        role === "A" ? (
+          <g>
+            <circle cx={x} cy={y} r="7" stroke="currentColor" stroke-width="1.5" class="tactical-pulse" />
+            <circle cx={x} cy={y} r="7" fill="currentColor" />
+            <text x={x} y={y + 3} text-anchor="middle" font-size="8" font-weight="600" class="fill-canvas font-mono">
+              A
+            </text>
+          </g>
+        ) : (
+          <g>
+            <circle cx={x} cy={y} r="7" class="fill-surface stroke-ink-muted" stroke-width="1.5" />
+            <text x={x} y={y + 3} text-anchor="middle" font-size="8" font-weight="600" class="fill-ink-muted font-mono">
+              B
+            </text>
+          </g>
+        ),
+      )
+    }
+
+    <!-- Etiquetas técnicas -->
+    <g class="font-mono" font-size="8" letter-spacing="0.5">
+      {
+        labels.map(({ at: [x, y], text, anchor = "start", tone = "muted" }) => (
+          <text
+            x={x}
+            y={y}
+            text-anchor={anchor}
+            class={tone === "muted" ? "fill-ink-muted" : undefined}
+            fill={tone === "accent" ? "currentColor" : undefined}
+          >
+            {text}
+          </text>
+        ))
+      }
+    </g>
+  </svg>
+
+  {
+    !compact && (
+      <figcaption class="border-t border-border-subtle bg-surface/60 px-4 py-3">
+        <p class="text-sm text-ink-muted">{meta.caption}</p>
+        <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-xs" aria-label="Leyenda">
+          <li class="flex items-center gap-1.5">
+            <span class="size-2.5 rounded-full bg-current" aria-hidden="true" />
+            <span class="text-ink-muted">A · estudio</span>
+          </li>
+          <li class="flex items-center gap-1.5">
+            <span class="size-2.5 rounded-full border border-ink-muted" aria-hidden="true" />
+            <span class="text-ink-muted">B · rival</span>
+          </li>
+          <li class="flex items-center gap-1.5">
+            <span class="w-4 border-t border-dashed border-current" aria-hidden="true" />
+            <span class="text-ink-muted">desplazamiento</span>
+          </li>
+          <li class="flex items-center gap-1.5">
+            <span class="w-4 border-t-2 border-current" aria-hidden="true" />
+            <span class="text-ink-muted">golpe</span>
+          </li>
+        </ul>
+      </figcaption>
+    )
+  }
+</figure>

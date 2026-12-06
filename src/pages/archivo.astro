@@ -1,0 +1,486 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import AnalisisCard from "../components/AnalisisCard.astro";
+import { DISCIPLINES_MAP, getAllAnalisis, getDisciplineCounts, padNumber } from "../lib/tactica";
+import { DIFFICULTIES, DISCIPLINES } from "../lib/taxonomia";
+
+const [analisis, disciplineCounts] = await Promise.all([getAllAnalisis(), getDisciplineCounts()]);
+const totalCount = analisis.length;
+
+const normalizeText = (value: string): string =>
+  value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+const disciplineOptions = [
+  { value: "todas", label: "Todas", count: totalCount },
+  ...DISCIPLINES.map((slug) => ({
+    value: slug,
+    label: DISCIPLINES_MAP[slug].slug === "mma" ? "MMA" : DISCIPLINES_MAP[slug].name,
+    count: disciplineCounts[slug],
+  })),
+];
+---
+
+<BaseLayout
+  title="Archivo Táctico"
+  description="Explora, filtra y busca entre todos los estudios tácticos de boxeo, MMA y kickboxing en Ring Táctico."
+>
+  <!-- Cabecera editorial -->
+  <section class="relative overflow-hidden border-b border-border-subtle bg-tactical-grid">
+    <div
+      class="pointer-events-none absolute -top-48 -right-48 size-128 rounded-full bg-radial from-crimson/15 to-transparent to-70%"
+      aria-hidden="true"
+    >
+    </div>
+    <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-canvas to-transparent" aria-hidden="true">
+    </div>
+
+    <div class="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+      <p class="font-mono text-xs uppercase tracking-widest text-crimson">Catálogo completo</p>
+      <div class="mt-3 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 class="font-display text-5xl font-extrabold uppercase leading-none tracking-tight sm:text-6xl lg:text-7xl">
+            Archivo <span class="text-crimson">Táctico</span>
+          </h1>
+          <p class="mt-4 max-w-2xl text-sm leading-relaxed text-ink-muted sm:text-base">
+            Filtra por disciplina o nivel de profundidad, busca peleadores, estilos o divisiones, y ordena los estudios
+            según tu prioridad de lectura.
+          </p>
+        </div>
+
+        <div class="flex items-baseline gap-2 border-l-2 border-gold pl-4 md:text-right">
+          <span class="font-display text-4xl font-extrabold tabular-nums text-gold sm:text-5xl">
+            {padNumber(totalCount)}
+          </span>
+          <span class="font-mono text-xs uppercase tracking-widest text-ink-muted">Estudios indexados</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Barra de control + catálogo -->
+  <section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-14 lg:px-8" aria-label="Filtros y catálogo de análisis">
+    <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-6" data-reveal>
+      <!-- Fila 1: Buscador + Ordenamiento -->
+      <div class="grid gap-4 md:grid-cols-12 md:items-end">
+        <div class="md:col-span-8">
+          <label for="archivo-search" class="block font-mono text-xs uppercase tracking-widest text-ink-muted">
+            Buscar estudio
+          </label>
+          <div class="relative mt-2">
+            <svg
+              class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"></circle>
+              <path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+            </svg>
+            <input
+              id="archivo-search"
+              type="search"
+              autocomplete="off"
+              placeholder="Título, peleador, estilo, división o tag (ej. Bivol, jab, jaula)…"
+              class="w-full rounded-lg border border-border-subtle bg-canvas py-2.5 pr-10 pl-10 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-crimson focus:outline-none"
+            />
+            <button
+              id="archivo-clear-search"
+              type="button"
+              hidden
+              aria-label="Limpiar búsqueda"
+              class="absolute top-1/2 right-2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink"
+            >
+              <svg class="size-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="md:col-span-4">
+          <label for="archivo-sort" class="block font-mono text-xs uppercase tracking-widest text-ink-muted">
+            Ordenar por
+          </label>
+          <div class="relative mt-2">
+            <select
+              id="archivo-sort"
+              class="w-full appearance-none rounded-lg border border-border-subtle bg-canvas py-2.5 pr-10 pl-3.5 text-sm text-ink transition-colors focus:border-crimson focus:outline-none"
+            >
+              <option value="recientes">Más recientes</option>
+              <option value="lectura">Menor tiempo de lectura</option>
+              <option value="distancia">Mayor puntuación en Distancia</option>
+            </select>
+            <svg
+              class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-muted"
+              viewBox="0 0 20 20"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="m6 8 4 4 4-4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fila 2: Filtros por disciplina y dificultad -->
+      <div class="mt-5 grid gap-5 border-t border-border-subtle pt-5 lg:grid-cols-12">
+        <fieldset class="lg:col-span-7">
+          <legend class="font-mono text-xs uppercase tracking-widest text-ink-muted">Disciplina</legend>
+          <div class="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Filtrar por disciplina">
+            {
+              disciplineOptions.map((opt) => (
+                <button
+                  type="button"
+                  data-filter-discipline={opt.value}
+                  aria-pressed={opt.value === "todas" ? "true" : "false"}
+                  class="group inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink aria-pressed:border-crimson aria-pressed:bg-crimson aria-pressed:text-ink"
+                >
+                  <span>{opt.label}</span>
+                  <span class="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-xs tabular-nums text-ink-muted group-aria-pressed:bg-canvas/25 group-aria-pressed:text-ink">
+                    {opt.count}
+                  </span>
+                </button>
+              ))
+            }
+          </div>
+        </fieldset>
+
+        <fieldset class="lg:col-span-5">
+          <legend class="font-mono text-xs uppercase tracking-widest text-ink-muted">Dificultad</legend>
+          <div class="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Filtrar por dificultad">
+            <button
+              type="button"
+              data-filter-difficulty="todas"
+              aria-pressed="true"
+              class="rounded-lg border border-border-subtle bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink aria-pressed:border-gold aria-pressed:bg-gold/15 aria-pressed:text-gold"
+            >
+              Todas
+            </button>
+            {
+              DIFFICULTIES.map((diff) => (
+                <button
+                  type="button"
+                  data-filter-difficulty={diff}
+                  aria-pressed="false"
+                  class="rounded-lg border border-border-subtle bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink aria-pressed:border-gold aria-pressed:bg-gold/15 aria-pressed:text-gold"
+                >
+                  {diff}
+                </button>
+              ))
+            }
+          </div>
+        </fieldset>
+      </div>
+    </div>
+
+    <!-- Barra de estado y acceso rápido a restablecer -->
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <p id="archivo-count" class="font-mono text-xs uppercase tracking-widest text-ink-muted" aria-live="polite">
+        Mostrando <span class="font-semibold text-ink">{totalCount}</span> de{" "}
+        <span class="font-semibold text-ink">{totalCount}</span> análisis
+      </p>
+      <button
+        id="archivo-reset-inline"
+        type="button"
+        hidden
+        class="font-mono text-xs font-semibold uppercase tracking-widest text-crimson transition-colors hover:text-crimson-hover"
+      >
+        Restablecer filtros
+      </button>
+    </div>
+
+    <!-- Grilla de resultados -->
+    {
+      totalCount > 0 ? (
+        <ul id="archivo-grid" class="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3" data-total={totalCount}>
+          {analisis.map((entry) => {
+            const searchBlob = normalizeText(
+              [
+                entry.data.title,
+                entry.data.subtitle,
+                ...entry.data.fighters,
+                entry.data.tacticalStyle,
+                entry.data.division,
+                entry.data.discipline,
+                DISCIPLINES_MAP[entry.data.discipline].name,
+                ...entry.data.tags,
+              ].join(" "),
+            );
+
+            return (
+              <li
+                data-analisis-item
+                data-discipline={entry.data.discipline}
+                data-difficulty={entry.data.difficulty}
+                data-date={entry.data.publishedAt.getTime()}
+                data-reading={entry.data.readingTime}
+                data-distancia={entry.data.metrics.distancia}
+                data-search={searchBlob}
+              >
+                <AnalisisCard entry={entry} headingLevel="h2" />
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div class="mt-10 rounded-2xl border border-dashed border-border-subtle bg-surface px-6 py-16 text-center">
+          <h2 class="font-display text-3xl font-bold uppercase">Sin estudios publicados aún</h2>
+          <p class="mt-2 text-sm text-ink-muted">Vuelve pronto para consultar el archivo táctico completo.</p>
+        </div>
+      )
+    }
+
+    <!-- Estado vacío para búsquedas/filtros sin coincidencias -->
+    <div
+      id="archivo-empty"
+      hidden
+      class="mt-8 rounded-2xl border border-dashed border-border-subtle bg-surface px-6 py-16 text-center"
+      role="status"
+    >
+      <div
+        class="mx-auto flex size-14 items-center justify-center rounded-full border border-border-subtle bg-canvas text-crimson"
+        aria-hidden="true"
+      >
+        <svg class="size-7" viewBox="0 0 24 24" fill="none">
+          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.75"></circle>
+          <path d="m20 20-3.5-3.5M8.5 8.5l5 5M13.5 8.5l-5 5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"></path>
+        </svg>
+      </div>
+      <h2 class="mt-5 font-display text-3xl font-extrabold uppercase tracking-tight">Sin coincidencias tácticas</h2>
+      <p id="archivo-empty-detail" class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-muted">
+        No encontramos análisis que coincidan con la combinación de filtros activa.
+      </p>
+      <button
+        id="archivo-reset-empty"
+        type="button"
+        class="mt-6 inline-flex items-center justify-center gap-2 rounded-md bg-crimson px-5 py-3 font-display text-base font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover"
+      >
+        Restablecer filtros
+      </button>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  let archivoController: AbortController | undefined;
+
+  const VALID_DISCIPLINES = new Set(["todas", "boxeo", "mma", "kickboxing"]);
+  const VALID_DIFFICULTIES = new Set(["todas", "Fundamentos", "Intermedio", "Avanzado"]);
+  const VALID_SORTS = new Set(["recientes", "lectura", "distancia"]);
+
+  const normalize = (value: string): string =>
+    value
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+
+  function initArchivo() {
+    archivoController?.abort();
+    archivoController = new AbortController();
+    const { signal } = archivoController;
+
+    const grid = document.getElementById("archivo-grid");
+    const searchInput = document.getElementById("archivo-search") as HTMLInputElement | null;
+    const clearSearchBtn = document.getElementById("archivo-clear-search");
+    const sortSelect = document.getElementById("archivo-sort") as HTMLSelectElement | null;
+    const countEl = document.getElementById("archivo-count");
+    const emptyEl = document.getElementById("archivo-empty");
+    const emptyDetailEl = document.getElementById("archivo-empty-detail");
+    const resetInlineBtn = document.getElementById("archivo-reset-inline");
+    const resetEmptyBtn = document.getElementById("archivo-reset-empty");
+
+    if (!grid || !searchInput || !sortSelect || !countEl || !emptyEl || !emptyDetailEl) return;
+
+    const disciplineBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-filter-discipline]"));
+    const difficultyBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-filter-difficulty]"));
+    const items = Array.from(grid.querySelectorAll<HTMLLIElement>("[data-analisis-item]"));
+    const total = items.length;
+
+    const state = {
+      q: "",
+      discipline: "todas",
+      difficulty: "todas",
+      sort: "recientes",
+    };
+
+    // Lee parámetros iniciales de URL (ej. ?disciplina=boxeo&q=bivol)
+    const params = new URLSearchParams(window.location.search);
+    const paramQ = params.get("q");
+    const paramDisc = params.get("disciplina");
+    const paramDiff = params.get("dificultad");
+    const paramSort = params.get("orden");
+
+    if (paramQ) state.q = paramQ;
+    if (paramDisc && VALID_DISCIPLINES.has(paramDisc)) state.discipline = paramDisc;
+    if (paramDiff && VALID_DIFFICULTIES.has(paramDiff)) state.difficulty = paramDiff;
+    if (paramSort && VALID_SORTS.has(paramSort)) state.sort = paramSort;
+
+    searchInput.value = state.q;
+    sortSelect.value = state.sort;
+
+    const syncUrl = () => {
+      const next = new URLSearchParams();
+      if (state.q.trim()) next.set("q", state.q.trim());
+      if (state.discipline !== "todas") next.set("disciplina", state.discipline);
+      if (state.difficulty !== "todas") next.set("dificultad", state.difficulty);
+      if (state.sort !== "recientes") next.set("orden", state.sort);
+
+      const query = next.toString();
+      const target = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+      window.history.replaceState(null, "", target);
+    };
+
+    const syncButtons = () => {
+      for (const btn of disciplineBtns) {
+        const active = btn.dataset.filterDiscipline === state.discipline;
+        btn.setAttribute("aria-pressed", String(active));
+      }
+      for (const btn of difficultyBtns) {
+        const active = btn.dataset.filterDifficulty === state.difficulty;
+        btn.setAttribute("aria-pressed", String(active));
+      }
+    };
+
+    const applyFilters = (updateUrl = true) => {
+      const tokens = normalize(state.q).split(/\s+/).filter(Boolean);
+
+      // Ordenar antes de mostrar
+      const sorted = [...items].sort((a, b) => {
+        if (state.sort === "lectura") {
+          return Number(a.dataset.reading) - Number(b.dataset.reading) || Number(b.dataset.date) - Number(a.dataset.date);
+        }
+        if (state.sort === "distancia") {
+          return Number(b.dataset.distancia) - Number(a.dataset.distancia) || Number(b.dataset.date) - Number(a.dataset.date);
+        }
+        return Number(b.dataset.date) - Number(a.dataset.date);
+      });
+
+      let visibleCount = 0;
+      const fragment = document.createDocumentFragment();
+
+      for (const item of sorted) {
+        const matchDiscipline = state.discipline === "todas" || item.dataset.discipline === state.discipline;
+        const matchDifficulty = state.difficulty === "todas" || item.dataset.difficulty === state.difficulty;
+        const haystack = item.dataset.search ?? "";
+        const matchQuery = tokens.length === 0 || tokens.every((tok) => haystack.includes(tok));
+
+        const visible = matchDiscipline && matchDifficulty && matchQuery;
+        item.hidden = !visible;
+        if (visible) visibleCount += 1;
+        fragment.appendChild(item);
+      }
+
+      grid.appendChild(fragment);
+
+      // Actualizar controles y accesibilidad
+      const hasActiveFilters =
+        Boolean(state.q.trim()) ||
+        state.discipline !== "todas" ||
+        state.difficulty !== "todas" ||
+        state.sort !== "recientes";
+
+      if (clearSearchBtn) clearSearchBtn.hidden = state.q.length === 0;
+      if (resetInlineBtn) resetInlineBtn.hidden = !hasActiveFilters;
+
+      countEl.textContent = `Mostrando ${visibleCount} de ${total} análisis`;
+
+      const isEmpty = visibleCount === 0;
+      grid.hidden = isEmpty;
+      emptyEl.hidden = !isEmpty;
+
+      if (isEmpty) {
+        const parts: string[] = [];
+        if (state.q.trim()) parts.push(`búsqueda "${state.q.trim()}"`);
+        if (state.discipline !== "todas") parts.push(`disciplina ${state.discipline.toUpperCase()}`);
+        if (state.difficulty !== "todas") parts.push(`nivel ${state.difficulty}`);
+        emptyDetailEl.textContent =
+          parts.length > 0
+            ? `No encontramos análisis para ${parts.join(" · ")}. Prueba con otros términos o limpia los filtros.`
+            : "No encontramos análisis con los criterios seleccionados.";
+      }
+
+      syncButtons();
+      if (updateUrl) syncUrl();
+    };
+
+    const resetAll = () => {
+      state.q = "";
+      state.discipline = "todas";
+      state.difficulty = "todas";
+      state.sort = "recientes";
+      searchInput.value = "";
+      sortSelect.value = "recientes";
+      applyFilters(true);
+      searchInput.focus();
+    };
+
+    searchInput.addEventListener(
+      "input",
+      () => {
+        state.q = searchInput.value;
+        applyFilters(true);
+      },
+      { signal },
+    );
+
+    clearSearchBtn?.addEventListener(
+      "click",
+      () => {
+        state.q = "";
+        searchInput.value = "";
+        applyFilters(true);
+        searchInput.focus();
+      },
+      { signal },
+    );
+
+    sortSelect.addEventListener(
+      "change",
+      () => {
+        state.sort = sortSelect.value;
+        applyFilters(true);
+      },
+      { signal },
+    );
+
+    for (const btn of disciplineBtns) {
+      btn.addEventListener(
+        "click",
+        () => {
+          const val = btn.dataset.filterDiscipline;
+          if (val && VALID_DISCIPLINES.has(val)) {
+            state.discipline = val;
+            applyFilters(true);
+          }
+        },
+        { signal },
+      );
+    }
+
+    for (const btn of difficultyBtns) {
+      btn.addEventListener(
+        "click",
+        () => {
+          const val = btn.dataset.filterDifficulty;
+          if (val && VALID_DIFFICULTIES.has(val)) {
+            state.difficulty = val;
+            applyFilters(true);
+          }
+        },
+        { signal },
+      );
+    }
+
+    resetInlineBtn?.addEventListener("click", resetAll, { signal });
+    resetEmptyBtn?.addEventListener("click", resetAll, { signal });
+
+    // Estado inicial sin ensuciar el historial si no había params
+    applyFilters(false);
+  }
+
+  document.addEventListener("astro:page-load", initArchivo);
+</script>

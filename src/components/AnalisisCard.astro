@@ -1,0 +1,88 @@
+---
+import TacticalDiagram from "./TacticalDiagram.astro";
+import { DISCIPLINES_MAP, formatDate, type AnalisisEntry } from "../lib/tactica";
+
+interface Props {
+  entry: AnalisisEntry;
+  headingLevel?: "h2" | "h3";
+}
+
+const { entry, headingLevel = "h3" } = Astro.props;
+const { title, subtitle, discipline, fighters, difficulty, tacticalStyle, readingTime, tags, publishedAt, diagramType } =
+  entry.data;
+
+const meta = DISCIPLINES_MAP[discipline];
+const Heading = headingLevel;
+const visibleTags = tags.slice(0, 2);
+---
+
+<article class="h-full">
+  <a
+    href={`/analisis/${entry.id}`}
+    class:list={[
+      "group relative flex h-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface",
+      "transition duration-300 ease-snap hover:bg-surface-elevated hover:shadow-2xl hover:shadow-black/50",
+      "motion-safe:hover:-translate-y-1",
+      meta.accent.hoverBorder,
+    ]}
+  >
+    <div class="relative border-b border-border-subtle">
+      <TacticalDiagram type={diagramType} accent={meta.accentKey} compact />
+      <div class="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
+        <span
+          class:list={[
+            "rounded-md border px-2 py-1 font-mono text-xs font-semibold uppercase tracking-widest backdrop-blur-sm",
+            meta.accent.text,
+            meta.accent.border,
+            meta.accent.bg,
+          ]}
+        >
+          {meta.shortName}
+        </span>
+        <span
+          class="rounded-md border border-border-subtle bg-canvas/80 px-2 py-1 font-mono text-xs text-ink-muted backdrop-blur-sm"
+        >
+          {difficulty}
+        </span>
+      </div>
+    </div>
+
+    <div class="flex flex-1 flex-col p-5">
+      <p class="font-mono text-xs uppercase tracking-widest text-ink-muted">
+        {fighters[0]} <span class={meta.accent.text}>vs.</span>
+        {fighters[1]}
+      </p>
+      <Heading class="mt-2 text-balance font-display text-2xl font-bold leading-tight text-ink">
+        {title}
+      </Heading>
+      <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-muted">{subtitle}</p>
+      <p class:list={["mt-3 font-mono text-xs uppercase tracking-wider", meta.accent.text]}>
+        Estilo · {tacticalStyle}
+      </p>
+
+      <div class="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border-subtle pt-4">
+        <span class="font-mono text-xs text-ink-muted">
+          {readingTime} min · <time datetime={publishedAt.toISOString()}>{formatDate(publishedAt)}</time>
+        </span>
+        {
+          visibleTags.length > 0 && (
+            <ul class="flex flex-wrap gap-1.5" aria-label="Etiquetas">
+              {visibleTags.map((tag) => (
+                <li class="rounded bg-surface-elevated px-1.5 py-0.5 text-xs text-ink-muted group-hover:bg-canvas">
+                  {tag}
+                </li>
+              ))}
+            </ul>
+          )
+        }
+        <span
+          class:list={[
+            "ml-auto text-lg text-ink-muted transition duration-300 ease-snap group-hover:translate-x-1",
+            meta.accent.groupHoverText,
+          ]}
+          aria-hidden="true">→</span
+        >
+      </div>
+    </div>
+  </a>
+</article>
