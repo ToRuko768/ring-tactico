@@ -44,7 +44,7 @@ const avgMetrics = Object.fromEntries(
 const glowClass = {
   crimson: "from-crimson/15",
   gold: "from-gold/15",
-  ink: "from-ink/10",
+  ice: "from-ice/15",
 }[meta.accentKey];
 ---
 
@@ -278,7 +278,8 @@ const glowClass = {
               <a
                 href={`/disciplina/${other.slug}`}
                 class:list={[
-                  "group flex h-full flex-col rounded-2xl border border-border-subtle bg-surface p-6 transition duration-300 ease-snap hover:bg-surface-elevated",
+                  "tactical-spotlight group flex h-full flex-col rounded-2xl border border-border-subtle bg-surface p-6 transition duration-300 ease-snap hover:bg-surface-elevated",
+                  `tactical-spotlight-${other.accentKey}`,
                   other.accent.hoverBorder,
                 ]}
               >

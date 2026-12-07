@@ -1,0 +1,153 @@
+---
+/**
+ * Botón de descubrimiento "Combate aleatorio" sin repetir.
+ * Usa sessionStorage para recorrer los 9 análisis disponibles sin repetir el
+ * actual ni los ya visitados en la sesión, reiniciando el ciclo automáticamente.
+ * Navega con navigate() de astro:transitions/client (con fallback a location.href).
+ */
+import { getAllAnalisis } from "../lib/tactica";
+
+interface Props {
+  variant?: "header" | "hero" | "toolbar" | "mobile";
+  class?: string;
+}
+
+const { variant = "toolbar", class: className } = Astro.props;
+
+const entries = await getAllAnalisis();
+const slugs = entries.map((e) => e.id);
+
+const variantClasses: Record<NonNullable<Props["variant"]>, string> = {
+  header:
+    "hidden items-center gap-2 rounded-md border border-border-subtle bg-surface px-3.5 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-ink-muted transition-colors hover:border-gold hover:text-gold xl:inline-flex",
+  hero: "inline-flex items-center justify-center gap-2 rounded-md border border-border-subtle bg-surface/80 px-5 py-3.5 font-display text-lg font-bold uppercase tracking-wider text-ink transition-colors hover:border-ice hover:text-ice",
+  toolbar:
+    "inline-flex items-center justify-center gap-2 rounded-lg border border-border-subtle bg-canvas px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-widest text-ink transition-colors hover:border-gold hover:bg-surface-elevated hover:text-gold",
+  mobile:
+    "flex items-center justify-center gap-2.5 rounded-md border border-border-subtle bg-surface px-4 py-3.5 font-display text-lg font-bold uppercase tracking-wider text-ink transition-colors hover:border-gold hover:text-gold",
+};
+---
+
+<button
+  type="button"
+  data-random-fight
+  data-slugs={JSON.stringify(slugs)}
+  data-menu-link={variant === "mobile" ? "" : undefined}
+  class:list={[variantClasses[variant], "cursor-pointer", className]}
+>
+  <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    ></path>
+  </svg>
+  <span>Combate aleatorio</span>
+</button>
+
+<script>
+  import { navigate } from "astro:transitions/client";
+
+  const STORAGE_KEY = "rt:visited-fights";
+  let randomFightController: AbortController | undefined;
+
+  const getCurrentSlug = (): string | null => {
+    const cleanPath = window.location.pathname.replace(/\/+$/, "");
+    const match = cleanPath.match(/^\/analisis\/([^/]+)$/);
+    return match ? decodeURIComponent(match[1]) : null;
+  };
+
+  const readVisited = (): string[] => {
+    try {
+      const raw = window.sessionStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const writeVisited = (slugs: string[]) => {
+    try {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(slugs));
+    } catch {
+      // Ignora fallos de almacenamiento en navegación privada estricta.
+    }
+  };
+
+  const markCurrentVisited = () => {
+    const current = getCurrentSlug();
+    if (!current) return;
+    const visited = readVisited();
+    if (!visited.includes(current)) {
+      visited.push(current);
+      writeVisited(visited);
+    }
+  };
+
+  function cleanupRandomFight() {
+    randomFightController?.abort();
+    randomFightController = undefined;
+  }
+
+  function initRandomFight() {
+    cleanupRandomFight();
+    markCurrentVisited();
+
+    const buttons = document.querySelectorAll<HTMLButtonElement>("[data-random-fight]");
+    if (buttons.length === 0) return;
+
+    randomFightController = new AbortController();
+    const { signal } = randomFightController;
+
+    buttons.forEach((btn) => {
+      btn.addEventListener(
+        "click",
+        () => {
+          let slugs: string[] = [];
+          try {
+            const parsed = JSON.parse(btn.dataset.slugs ?? "[]");
+            if (Array.isArray(parsed)) slugs = parsed.filter((v): v is string => typeof v === "string");
+          } catch {
+            return;
+          }
+          if (slugs.length === 0) return;
+
+          const current = getCurrentSlug();
+          let visited = readVisited().filter((s) => slugs.includes(s));
+          if (current && !visited.includes(current)) visited.push(current);
+
+          let pool = slugs.filter((s) => s !== current && !visited.includes(s));
+
+          // Si ya recorrió todos los disponibles en esta sesión, reinicia el ciclo sin repetir el actual.
+          if (pool.length === 0) {
+            visited = current ? [current] : [];
+            pool = slugs.filter((s) => s !== current);
+          }
+
+          if (pool.length === 0) pool = slugs;
+
+          const chosen = pool[Math.floor(Math.random() * pool.length)];
+          if (!chosen) return;
+
+          if (!visited.includes(chosen)) visited.push(chosen);
+          writeVisited(visited);
+
+          const targetUrl = `/analisis/${chosen}`;
+          try {
+            navigate(targetUrl);
+          } catch {
+            window.location.href = targetUrl;
+          }
+        },
+        { signal },
+      );
+    });
+  }
+
+  document.addEventListener("astro:page-load", initRandomFight);
+  document.addEventListener("astro:before-swap", cleanupRandomFight);
+</script>

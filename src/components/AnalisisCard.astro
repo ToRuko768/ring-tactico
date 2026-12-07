@@ -12,6 +12,7 @@ const { title, subtitle, discipline, fighters, difficulty, tacticalStyle, readin
   entry.data;
 
 const meta = DISCIPLINES_MAP[discipline];
+const spotlightToneClass = `tactical-spotlight-${meta.accentKey}`;
 const Heading = headingLevel;
 const visibleTags = tags.slice(0, 2);
 ---
@@ -20,14 +21,15 @@ const visibleTags = tags.slice(0, 2);
   <a
     href={`/analisis/${entry.id}`}
     class:list={[
-      "group relative flex h-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface",
+      "tactical-spotlight group relative flex h-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface",
       "transition duration-300 ease-snap hover:bg-surface-elevated hover:shadow-2xl hover:shadow-black/50",
       "motion-safe:hover:-translate-y-1",
+      spotlightToneClass,
       meta.accent.hoverBorder,
     ]}
   >
     <div class="relative border-b border-border-subtle">
-      <TacticalDiagram type={diagramType} accent={meta.accentKey} compact />
+      <TacticalDiagram type={diagramType} accent={meta.accentKey} fighters={fighters} compact />
       <div class="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
         <span
           class:list={[

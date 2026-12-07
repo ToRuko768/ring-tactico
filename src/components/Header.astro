@@ -1,4 +1,6 @@
 ---
+import RandomFightButton from "./RandomFightButton.astro";
+
 interface NavLink {
   href: string;
   label: string;
@@ -11,10 +13,10 @@ const navLinks: NavLink[] = [
   { href: "/acerca", label: "Acerca" },
 ];
 
-const disciplines: NavLink[] = [
-  { href: "/disciplina/boxeo", label: "Boxeo" },
-  { href: "/disciplina/mma", label: "MMA" },
-  { href: "/disciplina/kickboxing", label: "Kickboxing" },
+const disciplines: { href: string; label: string; hoverClass: string }[] = [
+  { href: "/disciplina/boxeo", label: "Boxeo", hoverClass: "hover:border-crimson hover:text-crimson" },
+  { href: "/disciplina/mma", label: "MMA", hoverClass: "hover:border-gold hover:text-gold" },
+  { href: "/disciplina/kickboxing", label: "Kickboxing", hoverClass: "hover:border-ice hover:text-ice" },
 ];
 
 // Normaliza la ruta actual (sin barra final, salvo la raíz)
@@ -78,6 +80,8 @@ const isActive = (href: string): boolean =>
     </nav>
 
     <div class="flex items-center gap-2">
+      <RandomFightButton variant="header" />
+
       <a
         href="/archivo"
         class="hidden items-center gap-2 rounded-md bg-crimson px-4 py-2.5 font-display text-base font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover md:inline-flex"
@@ -164,13 +168,16 @@ const isActive = (href: string): boolean =>
     <p class="mt-10 font-mono text-xs uppercase tracking-widest text-ink-muted">Disciplinas</p>
     <ul class="mt-4 grid grid-cols-3 gap-2">
       {
-        disciplines.map(({ href, label }) => (
+        disciplines.map(({ href, label, hoverClass }) => (
           <li>
             <a
               href={href}
               data-menu-link
               aria-current={isActive(href) ? "page" : undefined}
-              class="flex h-full items-center justify-center rounded-md border border-border-subtle bg-surface px-2 py-4 text-center font-display text-lg font-bold uppercase tracking-wide text-ink transition-colors hover:border-gold hover:text-gold"
+              class:list={[
+                "flex h-full items-center justify-center rounded-md border border-border-subtle bg-surface px-2 py-4 text-center font-display text-lg font-bold uppercase tracking-wide text-ink transition-colors",
+                hoverClass,
+              ]}
             >
               {label}
             </a>
@@ -179,13 +186,16 @@ const isActive = (href: string): boolean =>
       }
     </ul>
 
-    <a
-      href="/archivo"
-      data-menu-link
-      class="mt-auto flex items-center justify-center gap-2 rounded-md bg-crimson px-4 py-4 font-display text-xl font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover"
-    >
-      Explorar análisis
-    </a>
+    <div class="mt-auto flex flex-col gap-3 pt-8">
+      <RandomFightButton variant="mobile" />
+      <a
+        href="/archivo"
+        data-menu-link
+        class="flex items-center justify-center gap-2 rounded-md bg-crimson px-4 py-4 font-display text-xl font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover"
+      >
+        Explorar análisis
+      </a>
+    </div>
   </nav>
 </div>
 
@@ -238,7 +248,7 @@ const isActive = (href: string): boolean =>
     toggle.addEventListener("click", openMenu, { signal });
     closeBtn.addEventListener("click", () => closeMenu(), { signal });
 
-    menu.querySelectorAll<HTMLAnchorElement>("[data-menu-link]").forEach((link) => {
+    menu.querySelectorAll<HTMLElement>("[data-menu-link]").forEach((link) => {
       link.addEventListener("click", () => closeMenu(false), { signal });
     });
 

@@ -1,14 +1,15 @@
 ---
 /**
- * Diagramas tácticos SVG originales (vista cenital o por niveles).
- * Cada tipo se describe como una "escena" de datos que un único renderer
- * convierte en SVG: sin imágenes externas, 0 recursos rotos en producción.
+ * Pizarra táctica SVG original (vista cenital uniforme).
  *
- * Convenciones visuales:
- *  · A (nodo relleno, acento)  = protagonista del estudio
- *  · B (nodo hueco, gris)      = rival
- *  · Línea punteada animada    = desplazamiento / amenaza
- *  · Línea sólida con flecha   = golpe
+ * Código de colores semántico fijo independiente de la disciplina:
+ *  · crimson (#dc2626) = golpe / presión / impacto
+ *  · gold (#f59e0b)    = desplazamiento / ángulo / zona objetivo
+ *  · ink / zinc        = posición base, silueta cenital y contorno rival
+ *
+ * Modos:
+ *  · interactive={true}  → barra compacta de 3 fases (01 Planteamiento, 02 Ejecución, 03 Desenlace)
+ *  · compact={true}      → vista completa sin controles (segura dentro de enlaces <a>)
  */
 import type { DiagramType } from "../lib/taxonomia";
 import type { AccentKey } from "../lib/tactica";
@@ -16,40 +17,88 @@ import type { AccentKey } from "../lib/tactica";
 interface Props {
   type: DiagramType;
   accent?: AccentKey;
+  fighters?: readonly [string, string];
   compact?: boolean;
+  interactive?: boolean;
   class?: string;
 }
 
-const { type, accent = "crimson", compact = false, class: className } = Astro.props;
+const {
+  type,
+  accent = "crimson",
+  fighters,
+  compact = false,
+  interactive = false,
+  class: className,
+} = Astro.props;
 
 type Pt = readonly [number, number];
-type Tone = "accent" | "muted";
+type SemanticTone = "crimson" | "gold" | "muted" | "ink";
+type PhaseTag = "1" | "2" | "3" | "1 2" | "2 3" | "1 2 3";
+
+interface FighterPlacement {
+  at: Pt;
+  angle: number;
+  role: "A" | "B";
+  labelAt: Pt;
+  phase?: PhaseTag;
+}
+
+interface GhostFighter {
+  at: Pt;
+  angle: number;
+  role: "A" | "B";
+  phase: PhaseTag;
+}
 
 interface Scene {
-  arena: "square" | "octagon" | "levels" | "open";
-  zones?: string[];
-  guides?: { d: string; dashed?: boolean }[];
-  waves?: { d: string; opacity: number; width?: number }[];
-  flows?: { d: string; head?: [Pt, Pt]; tone?: Tone }[];
-  strikes?: { d: string; head: [Pt, Pt]; tone?: Tone }[];
-  ghosts?: Pt[];
-  blocks?: Pt[];
-  feet?: { at: Pt; rotate: number; role: "A" | "B" }[];
-  impacts?: Pt[];
-  nodes?: { at: Pt; role: "A" | "B" }[];
-  labels?: { at: Pt; text: string; anchor?: "start" | "middle" | "end"; tone?: Tone; detail?: boolean }[];
+  arena: "square" | "octagon" | "open";
+  zones?: { d: string; tone?: "gold" | "crimson"; phase: PhaseTag }[];
+  guides?: { d: string; dashed?: boolean; tone?: SemanticTone; phase: PhaseTag }[];
+  targets?: { at: Pt; r?: number; phase: PhaseTag }[];
+  waves?: { d: string; opacity: number; width?: number; tone?: SemanticTone; phase: PhaseTag }[];
+  flows?: { d: string; head?: [Pt, Pt]; tone?: SemanticTone; phase: PhaseTag }[];
+  strikes?: { d: string; head: [Pt, Pt]; tone?: SemanticTone; phase: PhaseTag }[];
+  blocks?: { at: Pt; phase: PhaseTag }[];
+  impacts?: { at: Pt; arc?: string; phase: PhaseTag }[];
+  ghosts?: GhostFighter[];
+  fighters: FighterPlacement[];
+  labels?: {
+    at: Pt;
+    text: string;
+    anchor?: "start" | "middle" | "end";
+    tone?: SemanticTone;
+    detail?: boolean;
+    phase: PhaseTag;
+  }[];
 }
+
+/* ---------- Extracción limpia del apellido para etiquetas cenitales ---------- */
+const shortFighterTag = (fullName: string | undefined, fallback: string): string => {
+  const clean = fullName?.trim();
+  if (!clean) return fallback;
+  if (/^canelo\b/i.test(clean)) return "CANELO";
+  const tokens = clean.split(/\s+/).filter((t) => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(t));
+  const surname = tokens.at(-1) ?? clean;
+  return surname.toLocaleUpperCase("es");
+};
+
+const fighterA = shortFighterTag(fighters?.[0], "A");
+const fighterB = shortFighterTag(fighters?.[1], "B");
+const fighterADisplay = fighters?.[0]?.trim() || "Peleador A";
+const fighterBDisplay = fighters?.[1]?.trim() || "Rival B";
 
 /* ---------- Geometría ---------- */
 const f = (n: number): string => n.toFixed(1);
 
-const arrowHead = ([fx, fy]: Pt, [tx, ty]: Pt, size = 6): string => {
+const arrowHead = ([fx, fy]: Pt, [tx, ty]: Pt, size = 6.5): string => {
   const a = Math.atan2(ty - fy, tx - fx);
   const p = (ang: number) => `${f(tx - size * Math.cos(ang))},${f(ty - size * Math.sin(ang))}`;
   return `M${p(a - 0.5)} L${f(tx)},${f(ty)} L${p(a + 0.5)}`;
 };
 
-const cross = ([x, y]: Pt, s = 4): string => `M${x - s},${y - s} L${x + s},${y + s} M${x + s},${y - s} L${x - s},${y + s}`;
+const cross = ([x, y]: Pt, s = 4.5): string =>
+  `M${f(x - s)},${f(y - s)} L${f(x + s)},${f(y + s)} M${f(x + s)},${f(y - s)} L${f(x - s)},${f(y + s)}`;
 
 const arc = (cx: number, cy: number, r: number, fromDeg: number, toDeg: number): string => {
   const rad = (d: number) => (d * Math.PI) / 180;
@@ -61,244 +110,340 @@ const arc = (cx: number, cy: number, r: number, fromDeg: number, toDeg: number):
 };
 
 const circlePath = (cx: number, cy: number, r: number): string =>
-  `M${cx - r},${cy} a${r},${r} 0 1,0 ${r * 2},0 a${r},${r} 0 1,0 ${-r * 2},0`;
+  `M${f(cx - r)},${f(cy)} a${r},${r} 0 1,0 ${r * 2},0 a${r},${r} 0 1,0 ${-r * 2},0`;
 
 const octagonPoints = Array.from({ length: 8 }, (_, i) => {
   const a = ((22.5 + i * 45) * Math.PI) / 180;
-  return `${f(160 + 84 * Math.cos(a))},${f(100 + 84 * Math.sin(a))}`;
+  return `${f(180 + 88 * Math.cos(a))},${f(108 + 88 * Math.sin(a))}`;
 }).join(" ");
 
-/* ---------- Escenas ---------- */
+const pillWidth = (label: string): number => Math.max(22, label.length * 4.9 + 10);
+
+/* ---------- Escenas cenitales de los 6 arquetipos ---------- */
 const SCENES: Record<DiagramType, Scene> = {
   pendulo: {
     arena: "square",
     guides: [
-      { d: circlePath(130, 100, 42), dashed: true },
-      { d: "M130,166 H178 M130,162 V170 M178,162 V170" },
+      { d: circlePath(132, 108, 46), dashed: true, tone: "gold", phase: "1" },
+      { d: "M175,108 V120", tone: "muted", phase: "3" },
     ],
-    flows: [{ d: "M205,62 Q151,100 205,138", head: [[151, 100], [205, 138]] }],
-    strikes: [{ d: "M170,100 H140", head: [[170, 100], [140, 100]] }],
-    ghosts: [[205, 62]],
-    nodes: [
-      { at: [130, 100], role: "B" },
-      { at: [178, 100], role: "A" },
+    flows: [
+      { d: "M242,74 Q218,84 208,98", head: [[218, 84], [208, 98]], tone: "gold", phase: "1" },
+      { d: "M206,118 Q226,138 248,150", head: [[226, 138], [248, 150]], tone: "gold", phase: "3" },
+    ],
+    strikes: [
+      { d: "M182,108 H148", head: [[182, 108], [148, 108]], tone: "crimson", phase: "2" },
+      { d: "M146,114 H172", head: [[146, 114], [172, 114]], tone: "muted", phase: "3" },
+    ],
+    impacts: [{ at: [144, 108], arc: arc(144, 108, 12, -55, 55), phase: "2" }],
+    ghosts: [
+      { at: [252, 68], angle: 155, role: "A", phase: "1" },
+      { at: [258, 154], angle: 195, role: "A", phase: "3" },
+    ],
+    fighters: [
+      { at: [132, 108], angle: 0, role: "B", labelAt: [132, 134] },
+      { at: [198, 108], angle: 180, role: "A", labelAt: [198, 134] },
     ],
     labels: [
-      { at: [130, 52], text: "ALCANCE B", anchor: "middle" },
-      { at: [196, 60], text: "ENTRA", anchor: "end", tone: "accent" },
-      { at: [196, 146], text: "SALE 45°", anchor: "end", tone: "accent" },
-      { at: [155, 93], text: "JAB", anchor: "middle", tone: "accent" },
-      { at: [154, 159], text: "DISTANCIA ÓPTIMA", anchor: "middle", detail: true },
+      { at: [132, 54], text: "ALCANCE", anchor: "middle", tone: "gold", phase: "1" },
+      { at: [252, 48], text: "1 · ENTRA", anchor: "middle", tone: "gold", phase: "1" },
+      { at: [165, 92], text: "2 · JAB", anchor: "middle", tone: "crimson", phase: "2" },
+      { at: [256, 178], text: "3 · SALE 45°", anchor: "middle", tone: "gold", phase: "3" },
+      { at: [162, 128], text: "CORTO", anchor: "middle", tone: "muted", detail: true, phase: "3" },
     ],
   },
 
   "corte-ring": {
     arena: "square",
-    zones: ["M240,20 H150 L165,105 L240,118 Z"],
+    zones: [{ d: "M284,24 H188 L200,118 L284,126 Z", tone: "gold", phase: "1" }],
     flows: [
-      { d: "M110,152 L158,111", head: [[110, 152], [158, 111]] },
-      { d: "M204,49 L162,35", head: [[204, 49], [162, 35]], tone: "muted" },
-      { d: "M215,60 L225,102", head: [[215, 60], [225, 102]], tone: "muted" },
+      { d: "M138,150 L180,122", head: [[138, 150], [180, 122]], tone: "gold", phase: "1" },
+      { d: "M234,54 L186,44", head: [[234, 54], [186, 44]], tone: "muted", phase: "2" },
+      { d: "M256,72 L266,112", head: [[256, 72], [266, 112]], tone: "muted", phase: "2" },
     ],
-    strikes: [{ d: "M171,99 L204,60", head: [[171, 99], [204, 60]] }],
     blocks: [
-      [155, 33],
-      [227, 110],
+      { at: [176, 42], phase: "2" },
+      { at: [268, 120], phase: "2" },
     ],
-    nodes: [
-      { at: [212, 52], role: "B" },
-      { at: [165, 105], role: "A" },
+    waves: [
+      { d: arc(192, 114, 20, -82, -8), opacity: 0.85, tone: "crimson", phase: "3" },
+      { d: arc(192, 114, 28, -82, -8), opacity: 0.45, tone: "crimson", phase: "3" },
+    ],
+    strikes: [{ d: "M204,102 L236,70", head: [[204, 102], [236, 70]], tone: "crimson", phase: "3" }],
+    impacts: [{ at: [238, 68], phase: "3" }],
+    ghosts: [{ at: [126, 158], angle: -35, role: "A", phase: "1" }],
+    fighters: [
+      { at: [248, 58], angle: 135, role: "B", labelAt: [248, 36] },
+      { at: [192, 114], angle: -45, role: "A", labelAt: [192, 142] },
     ],
     labels: [
-      { at: [96, 168], text: "CORTE DIAGONAL", tone: "accent" },
-      { at: [240, 13], text: "ESQUINA", anchor: "end" },
-      { at: [96, 50], text: "SALIDA CERRADA", detail: true },
-      { at: [236, 132], text: "ZONA CERRADA", anchor: "end", tone: "accent" },
+      { at: [90, 180], text: "1 · CORTE DIAGONAL", tone: "gold", phase: "1" },
+      { at: [278, 138], text: "ZONA CERRADA", anchor: "end", tone: "gold", detail: true, phase: "1" },
+      { at: [90, 44], text: "2 · SALIDAS CERRADAS", tone: "crimson", phase: "2" },
+      { at: [232, 98], text: "3 · PRESIÓN", tone: "crimson", phase: "3" },
     ],
   },
 
   "trampa-finta": {
-    arena: "levels",
-    zones: ["M60,30 H260 V70 H60 Z"],
-    guides: [{ d: "M228,58 V140", dashed: true }],
-    flows: [{ d: "M92,106 Q150,140 214,146", head: [[150, 140], [214, 146]] }],
-    strikes: [
-      { d: "M92,94 Q150,56 216,52", head: [[150, 56], [216, 52]] },
-      { d: "M244,60 V84", head: [[244, 60], [244, 84]], tone: "muted" },
+    arena: "open",
+    targets: [{ at: [222, 124], r: 10, phase: "1" }],
+    guides: [{ d: "M226,102 Q218,114 218,122", dashed: true, tone: "muted", phase: "1" }],
+    flows: [
+      { d: "M140,122 Q180,148 212,130", head: [[180, 148], [212, 130]], tone: "gold", phase: "1" },
+      { d: "M130,98 Q138,76 154,72", head: [[138, 76], [154, 72]], tone: "gold", phase: "2" },
     ],
-    ghosts: [
-      [228, 98],
-      [228, 148],
+    strikes: [{ d: "M178,76 Q204,84 224,98", head: [[204, 84], [224, 98]], tone: "crimson", phase: "3" }],
+    impacts: [{ at: [226, 98], arc: arc(226, 98, 12, 120, 235), phase: "3" }],
+    ghosts: [{ at: [164, 70], angle: 22, role: "A", phase: "2 3" }],
+    fighters: [
+      { at: [126, 116], angle: -5, role: "A", labelAt: [126, 144] },
+      { at: [238, 108], angle: 180, role: "B", labelAt: [238, 138] },
     ],
-    impacts: [[228, 50]],
-    nodes: [{ at: [84, 100], role: "A" }],
     labels: [
-      { at: [64, 42], text: "CABEZA" },
-      { at: [64, 82], text: "TORSO" },
-      { at: [64, 134], text: "PIERNAS" },
-      { at: [150, 50], text: "2 · GOLPE ARRIBA", anchor: "middle", tone: "accent" },
-      { at: [150, 158], text: "1 · FINTA ABAJO", anchor: "middle", tone: "accent" },
-      { at: [252, 76], text: "GUARDIA BAJA", detail: true },
+      { at: [182, 160], text: "1 · FINTA DE NIVEL", anchor: "middle", tone: "gold", phase: "1" },
+      { at: [160, 46], text: "2 · ÁNGULO EXTERIOR", anchor: "middle", tone: "gold", phase: "2" },
+      { at: [236, 74], text: "3 · GOLPE LIMPIO", anchor: "middle", tone: "crimson", phase: "3" },
     ],
   },
 
   "presion-jaula": {
     arena: "octagon",
-    zones: ["M237.6,67.9 L237.6,132.1 L206,142 L206,58 Z"],
-    waves: [14, 22, 30].map((r, i) => ({ d: arc(180, 100, r, -40, 40), opacity: 0.9 - i * 0.28 })),
+    zones: [{ d: "M261,74 L261,142 L222,150 L222,66 Z", tone: "gold", phase: "1" }],
+    waves: [
+      { d: arc(190, 108, 18, -36, 36), opacity: 0.9, tone: "crimson", phase: "2" },
+      { d: arc(190, 108, 26, -36, 36), opacity: 0.6, tone: "crimson", phase: "2" },
+      { d: arc(190, 108, 34, -36, 36), opacity: 0.35, tone: "crimson", phase: "2" },
+    ],
     flows: [
-      { d: "M106,138 L168,106", head: [[106, 138], [168, 106]] },
-      { d: "M218,92 L197,46", head: [[218, 92], [197, 46]], tone: "muted" },
-      { d: "M218,108 L197,154", head: [[218, 108], [197, 154]], tone: "muted" },
+      { d: "M140,136 L178,114", head: [[140, 136], [178, 114]], tone: "gold", phase: "1" },
+      { d: "M238,94 L216,58", head: [[238, 94], [216, 58]], tone: "muted", phase: "2" },
+      { d: "M238,122 L216,158", head: [[238, 122], [216, 158]], tone: "muted", phase: "2" },
     ],
     blocks: [
-      [194, 39],
-      [194, 161],
+      { at: [210, 50], phase: "2" },
+      { at: [210, 166], phase: "2" },
     ],
-    nodes: [
-      { at: [222, 100], role: "B" },
-      { at: [180, 100], role: "A" },
+    strikes: [{ d: "M204,108 H230", head: [[204, 108], [230, 108]], tone: "crimson", phase: "3" }],
+    impacts: [{ at: [232, 108], phase: "3" }],
+    ghosts: [{ at: [128, 144], angle: -28, role: "A", phase: "1" }],
+    fighters: [
+      { at: [242, 108], angle: 180, role: "B", labelAt: [242, 134] },
+      { at: [190, 108], angle: 0, role: "A", labelAt: [190, 134] },
     ],
     labels: [
-      { at: [252, 72], text: "PRESIÓN", tone: "accent" },
-      { at: [252, 132], text: "MALLA" },
-      { at: [112, 158], text: "PASOS DE CORTE", tone: "accent", detail: true },
+      { at: [124, 172], text: "1 · PASOS DE CORTE", anchor: "middle", tone: "gold", phase: "1" },
+      { at: [272, 110], text: "MALLA", tone: "gold", phase: "1" },
+      { at: [188, 38], text: "2 · SALIDAS ANULADAS", anchor: "middle", tone: "crimson", phase: "2" },
+      { at: [216, 88], text: "3 · CORTO", anchor: "middle", tone: "crimson", phase: "3" },
     ],
   },
 
   "low-kick": {
     arena: "open",
-    waves: [
-      { d: "M262,44 V38", opacity: 0.35, width: 3 },
-      { d: "M269,44 V33", opacity: 0.65, width: 3 },
-      { d: "M276,44 V28", opacity: 1, width: 3 },
+    guides: [
+      { d: "M142,110 L196,108", dashed: true, tone: "gold", phase: "1" },
+      { d: arc(208, 108, 22, -45, 45), dashed: true, tone: "muted", phase: "3" },
     ],
-    guides: [{ d: "M122,90 L192,86", dashed: true }],
-    strikes: [{ d: "M100,130 C132,176 196,140 192,96", head: [[196, 140], [192, 96]] }],
-    feet: [
-      { at: [122, 90], rotate: -15, role: "A" },
-      { at: [96, 122], rotate: -15, role: "A" },
-      { at: [192, 86], rotate: 15, role: "B" },
-      { at: [220, 118], rotate: 15, role: "B" },
+    targets: [{ at: [208, 108], r: 11, phase: "1 2" }],
+    flows: [
+      { d: "M128,98 Q134,86 142,84", head: [[134, 86], [142, 84]], tone: "gold", phase: "1" },
+      { d: "M128,100 Q108,108 94,120", head: [[108, 108], [94, 120]], tone: "gold", phase: "3" },
     ],
-    impacts: [[192, 86]],
+    strikes: [{ d: "M132,126 C158,158 192,148 206,118", head: [[192, 148], [206, 118]], tone: "crimson", phase: "2" }],
+    impacts: [{ at: [208, 108], arc: arc(208, 108, 16, 115, 225), phase: "2" }],
+    ghosts: [{ at: [90, 124], angle: -8, role: "A", phase: "3" }],
+    fighters: [
+      { at: [126, 112], angle: -6, role: "A", labelAt: [126, 140] },
+      { at: [242, 104], angle: 174, role: "B", labelAt: [242, 134] },
+    ],
     labels: [
-      { at: [108, 72], text: "GUARDIA A", anchor: "middle" },
-      { at: [232, 142], text: "GUARDIA B", anchor: "middle" },
-      { at: [192, 70], text: "PANTORRILLA", anchor: "middle", tone: "accent" },
-      { at: [284, 58], text: "DAÑO ACUMULADO", anchor: "end", detail: true },
+      { at: [134, 68], text: "1 · ÁNGULO", anchor: "middle", tone: "gold", phase: "1" },
+      { at: [216, 76], text: "PIERNA ADELANTADA", anchor: "middle", tone: "gold", phase: "1" },
+      { at: [186, 174], text: "2 · LOW KICK", anchor: "middle", tone: "crimson", phase: "2" },
+      { at: [68, 174], text: "3 · CONTROL RANGO", anchor: "middle", tone: "gold", phase: "3" },
+      { at: [262, 162], text: "BASE COMPROMETIDA", anchor: "middle", tone: "muted", detail: true, phase: "3" },
     ],
   },
 
   contragolpe: {
     arena: "square",
-    guides: [
-      { d: "M175,92 V108" },
-      { d: circlePath(184, 100, 7), dashed: true },
-      { d: "M100,166 H220 M110,162 V170 M160,162 V170 M210,162 V170" },
-    ],
-    flows: [{ d: "M188,116 H202", head: [[188, 116], [202, 116]] }],
+    guides: [{ d: "M194,94 V122", dashed: true, tone: "gold", phase: "1" }],
+    flows: [{ d: "M196,124 H220", head: [[196, 124], [220, 124]], tone: "gold", phase: "2" }],
     strikes: [
-      { d: "M143,100 H170", head: [[143, 100], [170, 100]], tone: "muted" },
-      { d: "M195,92 Q168,60 143,92", head: [[168, 60], [143, 92]] },
+      { d: "M148,108 H188", head: [[148, 108], [188, 108]], tone: "muted", phase: "1" },
+      { d: "M214,98 Q182,58 148,96", head: [[182, 58], [148, 96]], tone: "crimson", phase: "3" },
     ],
-    nodes: [
-      { at: [135, 100], role: "B" },
-      { at: [206, 100], role: "A" },
+    impacts: [{ at: [146, 98], arc: arc(146, 98, 12, -45, 55), phase: "3" }],
+    ghosts: [{ at: [196, 108], angle: 180, role: "A", phase: "1 2" }],
+    fighters: [
+      { at: [134, 108], angle: 0, role: "B", labelAt: [134, 136] },
+      { at: [228, 108], angle: 180, role: "A", labelAt: [228, 136] },
     ],
     labels: [
-      { at: [175, 86], text: "CORTO", anchor: "middle" },
-      { at: [168, 56], text: "CONTRA", anchor: "middle", tone: "accent" },
-      { at: [195, 128], text: "PULL", anchor: "middle", tone: "accent" },
-      { at: [110, 156], text: "1·ATAQUE", anchor: "middle", detail: true },
-      { at: [160, 156], text: "2·PULL", anchor: "middle", detail: true },
-      { at: [210, 156], text: "3·CONTRA", anchor: "middle", detail: true },
+      { at: [168, 126], text: "1 · ATAQUE CORTO", anchor: "middle", tone: "muted", phase: "1" },
+      { at: [212, 156], text: "2 · PULL ATRÁS", anchor: "middle", tone: "gold", phase: "2" },
+      { at: [182, 54], text: "3 · CONTRAGOLPE", anchor: "middle", tone: "crimson", phase: "3" },
     ],
   },
 };
 
-const META: Record<DiagramType, { code: string; label: string; caption: string }> = {
+interface DiagramMeta {
+  code: string;
+  label: string;
+  caption: string;
+  phases: readonly [string, string, string];
+}
+
+const META: Record<DiagramType, DiagramMeta> = {
   pendulo: {
     code: "RT-01",
     label: "Péndulo",
     caption: "Entrada corta con jab o 1-2 y salida en diagonal fuera del alcance rival.",
+    phases: [
+      `${fighterA} mide el perímetro de alcance de ${fighterB} desde fuera de la línea de fuego y prepara el paso de entrada.`,
+      `Acelera en línea recta con el jab para anotar y congelar la guardia de ${fighterB} antes de que cargue respuesta.`,
+      `Sale en diagonal a 45° fuera del eje de contraataque; la respuesta de ${fighterB} se queda corta y reinicia la persecución.`,
+    ],
   },
   "corte-ring": {
     code: "RT-02",
     label: "Corte de ring",
-    caption: "Desplazamiento diagonal que cierra las salidas y empuja al rival a la esquina.",
+    caption: "Desplazamiento diagonal que cierra salidas y empuja al rival hacia la esquina.",
+    phases: [
+      `${fighterA} acorta el cuadrilátero con pasos laterales en diagonal en lugar de perseguir en línea recta a ${fighterB}.`,
+      `Cada ruta de escape lateral queda bloqueada junto a las cuerdas, reduciendo el espacio libre hasta la esquina.`,
+      `Sin margen para pivotar, ${fighterB} queda expuesto al volumen y la presión sostenida en la distancia de ${fighterA}.`,
+    ],
   },
   "trampa-finta": {
     code: "RT-03",
     label: "Trampa de finta",
-    caption: "Amenaza creíble en un nivel para abrir el hueco en otro.",
+    caption: "Amenaza creíble en una línea para desplazar la guardia y entrar por el ángulo abierto.",
+    phases: [
+      `${fighterA} proyecta una finta creíble sobre la línea interior para provocar una reacción defensiva automática de ${fighterB}.`,
+      `Mientras la guardia de ${fighterB} se compromete hacia la amenaza inicial, ${fighterA} gana el ángulo exterior.`,
+      `Desde el ángulo libre, el golpe real llega limpio por el hueco recién abierto sin exponerse a la respuesta rival.`,
+    ],
   },
   "presion-jaula": {
     code: "RT-04",
     label: "Presión de jaula",
-    caption: "Avance que lleva al rival a la malla y anula su retroceso.",
+    caption: "Avance metódico que respalda al rival contra la malla y anula su retroceso.",
+    phases: [
+      `${fighterA} ocupa el centro del octágono y empuja con pasos de corte a ${fighterB} hacia la franja de la malla.`,
+      `Con la espalda en la reja, ${fighterB} pierde el retroceso y sus salidas laterales quedan cerradas bajo presión.`,
+      `Atrapado contra la malla, ${fighterB} debe intercambiar en corto donde ${fighterA} controla la postura y el impacto.`,
+    ],
   },
   "low-kick": {
     code: "RT-05",
     label: "Low kick",
-    caption: "Castigo acumulado a la pierna adelantada para anular la movilidad rival.",
+    caption: "Patada baja curva sobre la pierna adelantada para deteriorar la base y controlar la distancia.",
+    phases: [
+      `${fighterA} establece el rango largo, abre un ángulo exterior y fija como objetivo la pierna adelantada de ${fighterB}.`,
+      `Traza la patada baja en curva ascendente sobre la pantorrilla de apoyo de ${fighterB}, descargando impacto sin telegráfico.`,
+      `${fighterA} recupera el control de distancia fuera del contraataque mientras la base y movilidad de ${fighterB} se debilitan.`,
+    ],
   },
   contragolpe: {
     code: "RT-06",
     label: "Contragolpe",
-    caption: "El ataque rival se queda corto y la respuesta llega en el mismo tiempo.",
+    caption: "Lectura de distancia que deja corto el ataque rival y responde en el mismo tiempo.",
+    phases: [
+      `${fighterB} extiende su ataque buscando entrar en distancia, pero ${fighterA} anticipa el inicio y el límite de alcance.`,
+      `Con un pull controlado hacia atrás, ${fighterA} hace fallar el golpe por centímetros sin perder su base de golpeo.`,
+      `Aprovecha la extensión y guardia abierta de ${fighterB} para conectar el contragolpe limpio en el mismo tiempo.`,
+    ],
   },
 };
 
-// Caso borde: tipo desconocido en runtime → escena vacía con aviso, nunca un error.
+const PHASE_TABS = [
+  { id: "1", code: "01", label: "Planteamiento" },
+  { id: "2", code: "02", label: "Ejecución" },
+  { id: "3", code: "03", label: "Desenlace" },
+] as const;
+
 const scene: Scene = SCENES[type] ?? {
   arena: "open",
-  labels: [{ at: [160, 104], text: "DIAGRAMA NO DISPONIBLE", anchor: "middle" }],
+  fighters: [],
+  labels: [{ at: [180, 112], text: "DIAGRAMA NO DISPONIBLE", anchor: "middle", tone: "muted", phase: "1 2 3" }],
 };
-const meta = META[type] ?? { code: "RT-00", label: "Diagrama", caption: "Diagrama táctico no disponible." };
 
-const accentClass = { crimson: "text-crimson", gold: "text-gold", ink: "text-ink" }[accent] ?? "text-crimson";
-const labels = (scene.labels ?? []).filter((l) => !(compact && l.detail));
-const strokeTone = (tone: Tone = "accent") => (tone === "accent" ? undefined : "stroke-ink-muted");
+const meta: DiagramMeta = META[type] ?? {
+  code: "RT-00",
+  label: "Diagrama",
+  caption: "Diagrama táctico no disponible.",
+  phases: ["Planteamiento táctico.", "Ejecución de la secuencia.", "Desenlace espacial."],
+};
+
+const isInteractive = interactive && !compact;
+// En modo compacto se ocultan las etiquetas de fase/subtítulos para miniaturas limpias sin solapes.
+const labels = compact ? [] : (scene.labels ?? []);
+
+const accentTextClass = { crimson: "text-crimson", gold: "text-gold", ice: "text-ice" }[accent] ?? "text-crimson";
+
+const strokeByTone: Record<SemanticTone, string> = {
+  crimson: "stroke-crimson",
+  gold: "stroke-gold",
+  muted: "stroke-ink-muted",
+  ink: "stroke-ink",
+};
+
+const fillByTone: Record<SemanticTone, string> = {
+  crimson: "fill-crimson",
+  gold: "fill-gold",
+  muted: "fill-ink-muted",
+  ink: "fill-ink",
+};
+
+const instanceId = `td-${type}-${Math.random().toString(36).slice(2, 7)}`;
 ---
 
-<figure class:list={["relative overflow-hidden bg-canvas bg-tactical-grid", accentClass, className]}>
+<figure
+  class:list={[
+    "relative overflow-hidden bg-canvas bg-tactical-grid",
+    isInteractive && "tactical-diagram-interactive",
+    className,
+  ]}
+  data-tactical-diagram={isInteractive ? "interactive" : "static"}
+  data-active-phase={isInteractive ? "1" : "all"}
+>
   <svg
-    viewBox="0 0 320 200"
+    viewBox="0 0 360 216"
     class="block h-auto w-full"
     role="img"
-    aria-label={`Diagrama táctico ${meta.code}: ${meta.label}. ${meta.caption}`}
+    aria-label={`Diagrama táctico ${meta.code}: ${meta.label} (${fighterADisplay} vs ${fighterBDisplay}). ${meta.caption}`}
     fill="none"
     stroke-linecap="round"
     stroke-linejoin="round"
   >
     <!-- Marcas de plano técnico -->
-    <path d="M8 22V8h14M298 8h14v14M312 178v14h-14M22 192H8v-14" class="stroke-border-subtle" stroke-width="1.5"></path>
+    <path d="M8 22V8h14M338 8h14v14M352 194v14h-14M22 208H8v-14" class="stroke-border-subtle" stroke-width="1.5"></path>
     {
       !compact && (
-        <g class="font-mono" font-size="8">
-          <text x="16" y="24" class="fill-ink-muted" letter-spacing="1">
+        <g class="font-mono" font-size="8.5" letter-spacing="1">
+          <text x="18" y="23" class="fill-ink-muted">
             {meta.code}
           </text>
-          <text x="304" y="24" text-anchor="end" fill="currentColor" letter-spacing="1">
+          <text x="342" y="23" text-anchor="end" class={accentTextClass} fill="currentColor">
             {meta.label.toUpperCase()}
           </text>
         </g>
       )
     }
 
-    <!-- Arena -->
+    <!-- Arena cenital -->
     {
       scene.arena === "square" && (
         <g class="stroke-border-subtle">
-          <rect x="80" y="20" width="160" height="160" stroke-width="1.5" />
-          <rect x="88" y="28" width="144" height="144" stroke-width="1" stroke-dasharray="2 4" />
-          <path d="M156 100h8M160 96v8" stroke-width="1" />
+          <rect x="76" y="24" width="208" height="168" stroke-width="1.5" />
+          <rect x="84" y="32" width="192" height="152" stroke-width="1" stroke-dasharray="2 4" />
+          <path d="M176 108h8M180 104v8" stroke-width="1" />
           <g class="fill-border-subtle" stroke="none">
-            <rect x="77" y="17" width="6" height="6" />
-            <rect x="237" y="17" width="6" height="6" />
-            <rect x="77" y="177" width="6" height="6" />
-            <rect x="237" y="177" width="6" height="6" />
+            <rect x="73" y="21" width="6" height="6" />
+            <rect x="281" y="21" width="6" height="6" />
+            <rect x="73" y="189" width="6" height="6" />
+            <rect x="281" y="189" width="6" height="6" />
           </g>
         </g>
       )
@@ -307,138 +452,213 @@ const strokeTone = (tone: Tone = "accent") => (tone === "accent" ? undefined : "
       scene.arena === "octagon" && (
         <g class="stroke-border-subtle">
           <polygon points={octagonPoints} stroke-width="1.5" />
-          <circle cx="160" cy="100" r="28" stroke-width="1" stroke-dasharray="2 4" />
-          <path d="M156 100h8M160 96v8" stroke-width="1" />
-        </g>
-      )
-    }
-    {
-      scene.arena === "levels" && (
-        <g class="stroke-border-subtle" stroke-width="1">
-          <path d="M60 30H260M60 175H260" />
-          <path d="M60 70H260M60 122H260" stroke-dasharray="3 4" />
+          <circle cx="180" cy="108" r="32" stroke-width="1" stroke-dasharray="2 4" />
+          <path d="M176 108h8M180 104v8" stroke-width="1" />
         </g>
       )
     }
     {
       scene.arena === "open" && (
         <g class="stroke-border-subtle" stroke-width="1">
-          <circle cx="160" cy="104" r="80" stroke-dasharray="2 4" />
-          <path d="M156 104h8M160 100v8" />
+          <circle cx="180" cy="108" r="86" stroke-dasharray="3 4" />
+          <circle cx="180" cy="108" r="46" stroke-dasharray="2 5" stroke-opacity="0.6" />
+          <path d="M176 108h8M180 104v8" />
         </g>
       )
     }
 
-    <!-- Zonas de presión -->
-    {scene.zones?.map((d) => <path d={d} fill="currentColor" fill-opacity="0.08" stroke="none" />)}
-
-    <!-- Guías neutras -->
+    <!-- Zonas objetivo / presión -->
     {
-      scene.guides?.map(({ d, dashed }) => (
-        <path d={d} class="stroke-ink-muted" stroke-opacity="0.45" stroke-width="1" stroke-dasharray={dashed ? "3 4" : undefined} />
+      scene.zones?.map(({ d, tone = "gold", phase }) => (
+        <path
+          d={d}
+          data-phase={phase}
+          class={tone === "crimson" ? "fill-crimson/12 stroke-crimson/35" : "fill-gold/10 stroke-gold/30"}
+          stroke-width="1"
+        />
       ))
     }
 
-    <!-- Ondas / indicadores -->
+    <!-- Guías de referencia -->
     {
-      scene.waves?.map(({ d, opacity, width }) => (
-        <path d={d} stroke="currentColor" stroke-opacity={opacity} stroke-width={width ?? 1.5} />
+      scene.guides?.map(({ d, dashed, tone = "muted", phase }) => (
+        <path
+          d={d}
+          data-phase={phase}
+          class={strokeByTone[tone]}
+          stroke-opacity={tone === "gold" ? "0.6" : "0.5"}
+          stroke-width="1.25"
+          stroke-dasharray={dashed ? "3 4" : undefined}
+        />
       ))
     }
 
-    <!-- Desplazamientos (punteado animado) -->
+    <!-- Objetivos / blancos tácticos (gold) -->
     {
-      scene.flows?.map(({ d, head, tone }) => (
-        <g class={strokeTone(tone)} stroke={tone === "muted" ? undefined : "currentColor"} stroke-width="1.5">
-          <path d={d} class="tactical-flow" stroke-dasharray="4 5" />
-          {head && <path d={arrowHead(head[0], head[1])} />}
-        </g>
-      ))
-    }
-
-    <!-- Golpes (trazo dibujado) -->
-    {
-      scene.strikes?.map(({ d, head, tone }) => (
-        <g class={strokeTone(tone)} stroke={tone === "muted" ? undefined : "currentColor"} stroke-width="2">
-          <path d={d} pathLength="1" class="tactical-draw" />
-          <path d={arrowHead(head[0], head[1], 7)} class="tactical-head" />
-        </g>
-      ))
-    }
-
-    <!-- Bloqueos -->
-    {scene.blocks?.map((p) => <path d={cross(p)} stroke="currentColor" stroke-width="1.75" />)}
-
-    <!-- Posiciones previas / objetivos -->
-    {
-      scene.ghosts?.map(([x, y]) => (
-        <circle cx={x} cy={y} r="6" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.25" stroke-dasharray="2 3" />
-      ))
-    }
-
-    <!-- Apoyos (vista cenital de pies) -->
-    {
-      scene.feet?.map(({ at: [x, y], rotate, role }) =>
-        role === "A" ? (
-          <ellipse cx={x} cy={y} rx="9" ry="5" transform={`rotate(${rotate} ${x} ${y})`} fill="currentColor" fill-opacity="0.85" />
-        ) : (
-          <ellipse
-            cx={x}
-            cy={y}
-            rx="9"
-            ry="5"
-            transform={`rotate(${rotate} ${x} ${y})`}
-            class="fill-surface stroke-ink-muted"
-            stroke-width="1.5"
+      scene.targets?.map(({ at: [x, y], r = 10, phase }) => (
+        <g data-phase={phase}>
+          <circle cx={x} cy={y} r={r} class="fill-gold/10 stroke-gold" stroke-width="1.25" stroke-dasharray="3 3" />
+          <path
+            d={`M${f(x - r - 3)},${f(y)} H${f(x - r + 2)} M${f(x + r - 2)},${f(y)} H${f(x + r + 3)} M${f(x)},${f(y - r - 3)} V${f(y - r + 2)} M${f(x)},${f(y + r - 2)} V${f(y + r + 3)}`}
+            class="stroke-gold"
+            stroke-width="1.25"
           />
-        ),
-      )
-    }
-
-    <!-- Impactos -->
-    {
-      scene.impacts?.map(([x, y]) => (
-        <g>
-          <circle cx={x} cy={y} r="11" stroke="currentColor" stroke-opacity="0.3" stroke-width="1" />
-          <circle cx={x} cy={y} r="5" stroke="currentColor" stroke-width="1.5" class="tactical-pulse" />
-          <circle cx={x} cy={y} r="3.5" fill="currentColor" />
+          <circle cx={x} cy={y} r="3" class="fill-gold" />
         </g>
       ))
     }
 
-    <!-- Peleadores -->
+    <!-- Ondas de presión -->
     {
-      scene.nodes?.map(({ at: [x, y], role }) =>
-        role === "A" ? (
-          <g>
-            <circle cx={x} cy={y} r="7" stroke="currentColor" stroke-width="1.5" class="tactical-pulse" />
-            <circle cx={x} cy={y} r="7" fill="currentColor" />
-            <text x={x} y={y + 3} text-anchor="middle" font-size="8" font-weight="600" class="fill-canvas font-mono">
-              A
-            </text>
-          </g>
-        ) : (
-          <g>
-            <circle cx={x} cy={y} r="7" class="fill-surface stroke-ink-muted" stroke-width="1.5" />
-            <text x={x} y={y + 3} text-anchor="middle" font-size="8" font-weight="600" class="fill-ink-muted font-mono">
-              B
-            </text>
-          </g>
-        ),
-      )
+      scene.waves?.map(({ d, opacity, width, tone = "crimson", phase }) => (
+        <path
+          d={d}
+          data-phase={phase}
+          class={strokeByTone[tone]}
+          stroke-opacity={opacity}
+          stroke-width={width ?? 1.75}
+        />
+      ))
     }
 
-    <!-- Etiquetas técnicas -->
-    <g class="font-mono" font-size="8" letter-spacing="0.5">
+    <!-- Desplazamientos / ángulos (punteado animado en gold o muted) -->
+    {
+      scene.flows?.map(({ d, head, tone = "gold", phase }) => (
+        <g data-phase={phase} class={strokeByTone[tone]} stroke-width="1.75">
+          <path d={d} class="tactical-flow" stroke-dasharray="4 5" />
+          {head && <path d={arrowHead(head[0], head[1], 6)} />}
+        </g>
+      ))
+    }
+
+    <!-- Golpes / respuestas (trazo continuo en crimson o muted) -->
+    {
+      scene.strikes?.map(({ d, head, tone = "crimson", phase }) => (
+        <g data-phase={phase} class={strokeByTone[tone]} stroke-width={tone === "crimson" ? "2.4" : "1.75"}>
+          <path d={d} pathLength="1" class="tactical-draw" />
+          <path d={arrowHead(head[0], head[1], tone === "crimson" ? 7.5 : 6)} class="tactical-head" />
+        </g>
+      ))
+    }
+
+    <!-- Bloqueos de salida (crimson) -->
+    {
+      scene.blocks?.map(({ at, phase }) => (
+        <path d={cross(at)} data-phase={phase} class="stroke-crimson" stroke-width="2" />
+      ))
+    }
+
+    <!-- Siluetas fantasma (posición inicial o destino en desplazamiento) -->
+    {
+      scene.ghosts?.map(({ at: [x, y], angle, role, phase }) => (
+        <g
+          data-phase={phase}
+          transform={`translate(${f(x)} ${f(y)}) rotate(${angle})`}
+          class={role === "A" ? "stroke-gold/75" : "stroke-ink-muted/60"}
+          stroke-width="1.15"
+          stroke-dasharray="2.5 2.5"
+        >
+          <path d="M-4,-10.5 C1.5,-10.5 4.5,-6.5 4.5,0 C4.5,6.5 1.5,10.5 -4,10.5 C-6,10.5 -6,-10.5 -4,-10.5 Z" />
+          <circle cx="9.5" cy="-5" r="2.6" />
+          <circle cx="7.5" cy="5" r="2.6" />
+          <circle cx="0" cy="0" r="4.5" />
+        </g>
+      ))
+    }
+
+    <!-- Impactos (crimson) -->
+    {
+      scene.impacts?.map(({ at: [x, y], arc: impactArc, phase }) => (
+        <g data-phase={phase}>
+          {impactArc && <path d={impactArc} class="stroke-crimson" stroke-width="2" stroke-opacity="0.85" />}
+          <circle cx={x} cy={y} r="11" class="stroke-crimson/35" stroke-width="1.25" />
+          <circle cx={x} cy={y} r="5.5" class="tactical-pulse stroke-crimson" stroke-width="1.5" />
+          <circle cx={x} cy={y} r="3.5" class="fill-crimson" />
+        </g>
+      ))
+    }
+
+    <!-- Peleadores (iconografía cenital uniforme: hombros + guardia + cabeza + apellido) -->
+    {
+      scene.fighters.map(({ at: [x, y], angle, role, labelAt: [lx, ly], phase }) => {
+        const tag = role === "A" ? fighterA : fighterB;
+        const w = pillWidth(tag);
+        return (
+          <g data-phase={phase}>
+            <g transform={`translate(${f(x)} ${f(y)}) rotate(${angle})`}>
+              {role === "A" ? (
+                <>
+                  {/* Silueta protagonista (ink + visor crimson) */}
+                  <circle cx="0" cy="0" r="14" class="fill-ink/6 stroke-ink/20" stroke-width="1" />
+                  <path
+                    d="M1,-9.5 Q7,-9.5 10.5,-5.5 M1,9.5 Q6,9.5 8.5,5.5"
+                    class="stroke-ink"
+                    stroke-width="1.5"
+                  />
+                  <path
+                    d="M-4,-11.5 C1.5,-11.5 5,-7.5 5,0 C5,7.5 1.5,11.5 -4,11.5 C-6.5,11.5 -6.5,-11.5 -4,-11.5 Z"
+                    class="fill-surface-elevated stroke-ink"
+                    stroke-width="1.6"
+                  />
+                  <circle cx="11" cy="-5.5" r="3.1" class="fill-ink stroke-canvas" stroke-width="1" />
+                  <circle cx="8.5" cy="5.5" r="3.1" class="fill-ink stroke-canvas" stroke-width="1" />
+                  <circle cx="0" cy="0" r="5.2" class="fill-ink stroke-canvas" stroke-width="1.1" />
+                  <circle cx="3.3" cy="0" r="1.4" class="fill-crimson" />
+                </>
+              ) : (
+                <>
+                  {/* Silueta rival (zinc / surface) */}
+                  <path
+                    d="M1,-9.5 Q7,-9.5 10.5,-5.5 M1,9.5 Q6,9.5 8.5,5.5"
+                    class="stroke-ink-muted"
+                    stroke-width="1.35"
+                  />
+                  <path
+                    d="M-4,-11.5 C1.5,-11.5 5,-7.5 5,0 C5,7.5 1.5,11.5 -4,11.5 C-6.5,11.5 -6.5,-11.5 -4,-11.5 Z"
+                    class="fill-surface stroke-ink-muted"
+                    stroke-width="1.45"
+                  />
+                  <circle cx="11" cy="-5.5" r="2.9" class="fill-surface-elevated stroke-ink-muted" stroke-width="1.2" />
+                  <circle cx="8.5" cy="5.5" r="2.9" class="fill-surface-elevated stroke-ink-muted" stroke-width="1.2" />
+                  <circle cx="0" cy="0" r="5" class="fill-surface stroke-ink-muted" stroke-width="1.4" />
+                  <circle cx="3.1" cy="0" r="1.1" class="fill-ink-muted" />
+                </>
+              )}
+            </g>
+
+            {/* Placa con apellido real o fallback A / B */}
+            <g>
+              <rect
+                x={f(lx - w / 2)}
+                y={f(ly - 8.5)}
+                width={f(w)}
+                height="13"
+                rx="3"
+                class={role === "A" ? "fill-canvas/90 stroke-ink/45" : "fill-canvas/85 stroke-border-subtle"}
+                stroke-width="1"
+              />
+              <text
+                x={lx}
+                y={ly + 0.5}
+                text-anchor="middle"
+                font-size="7.5"
+                font-weight="600"
+                letter-spacing="0.6"
+                class:list={["font-mono", role === "A" ? "fill-ink" : "fill-ink-muted"]}
+              >
+                {tag}
+              </text>
+            </g>
+          </g>
+        );
+      })
+    }
+
+    <!-- Etiquetas técnicas de fase -->
+    <g class="font-mono" font-size="7.5" font-weight="600" letter-spacing="0.5">
       {
-        labels.map(({ at: [x, y], text, anchor = "start", tone = "muted" }) => (
-          <text
-            x={x}
-            y={y}
-            text-anchor={anchor}
-            class={tone === "muted" ? "fill-ink-muted" : undefined}
-            fill={tone === "accent" ? "currentColor" : undefined}
-          >
+        labels.map(({ at: [x, y], text, anchor = "start", tone = "muted", phase }) => (
+          <text x={x} y={y} text-anchor={anchor} data-phase={phase} class={fillByTone[tone]}>
             {text}
           </text>
         ))
@@ -448,27 +668,220 @@ const strokeTone = (tone: Tone = "accent") => (tone === "accent" ? undefined : "
 
   {
     !compact && (
-      <figcaption class="border-t border-border-subtle bg-surface/60 px-4 py-3">
-        <p class="text-sm text-ink-muted">{meta.caption}</p>
-        <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-xs" aria-label="Leyenda">
+      <figcaption class="border-t border-border-subtle bg-surface/75 px-4 py-3.5 sm:px-5">
+        {isInteractive ? (
+          <div>
+            {/* Barra compacta de 3 fases + reproducción automática */}
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+              <div
+                role="tablist"
+                aria-label="Fases de la secuencia táctica"
+                class="grid flex-1 grid-cols-3 gap-1 rounded-xl border border-border-subtle bg-canvas p-1"
+              >
+                {PHASE_TABS.map((tab, idx) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    id={`${instanceId}-tab-${tab.id}`}
+                    aria-controls={`${instanceId}-panel-${tab.id}`}
+                    aria-selected={idx === 0 ? "true" : "false"}
+                    tabindex={idx === 0 ? 0 : -1}
+                    data-phase-btn={tab.id}
+                    class="flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg border border-transparent px-1.5 py-2 font-mono text-xs font-semibold uppercase tracking-wide text-ink-muted transition-colors hover:text-ink aria-selected:border-gold/40 aria-selected:bg-surface-elevated aria-selected:text-ink sm:flex-row sm:gap-1.5 sm:px-2 sm:tracking-wider"
+                  >
+                    <span class="text-gold">{tab.code}</span>
+                    <span class="truncate">{tab.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                data-phase-autoplay
+                aria-pressed="false"
+                aria-label="Reproducir secuencia automáticamente"
+                class="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-border-subtle bg-canvas px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink-muted transition-colors hover:border-gold/50 hover:text-ink aria-pressed:border-gold/50 aria-pressed:bg-gold/15 aria-pressed:text-gold"
+              >
+                <span data-autoplay-icon aria-hidden="true">▶</span>
+                <span data-autoplay-label>Auto</span>
+              </button>
+            </div>
+
+            {/* Micro-explicación dinámica de la fase activa */}
+            <div class="mt-3 min-h-10" aria-live="polite">
+              {PHASE_TABS.map((tab, idx) => (
+                <p
+                  id={`${instanceId}-panel-${tab.id}`}
+                  role="tabpanel"
+                  aria-labelledby={`${instanceId}-tab-${tab.id}`}
+                  data-phase-copy={tab.id}
+                  hidden={idx !== 0}
+                  class="text-sm leading-relaxed text-ink"
+                >
+                  <span class="mr-2 font-mono text-xs font-semibold uppercase tracking-widest text-gold">
+                    Fase {tab.code} ·
+                  </span>
+                  {meta.phases[idx]}
+                </p>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p class="text-sm leading-relaxed text-ink-muted">{meta.caption}</p>
+        )}
+
+        {/* Leyenda semántica fija */}
+        <ul
+          class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-border-subtle/70 pt-3 font-mono text-xs"
+          aria-label="Leyenda táctica"
+        >
           <li class="flex items-center gap-1.5">
-            <span class="size-2.5 rounded-full bg-current" aria-hidden="true" />
-            <span class="text-ink-muted">A · estudio</span>
+            <span class="size-2.5 rounded-full bg-ink ring-1 ring-crimson" aria-hidden="true" />
+            <span class="text-ink-muted">{fighterA} · estudio</span>
           </li>
           <li class="flex items-center gap-1.5">
-            <span class="size-2.5 rounded-full border border-ink-muted" aria-hidden="true" />
-            <span class="text-ink-muted">B · rival</span>
+            <span class="size-2.5 rounded-full border border-ink-muted bg-surface" aria-hidden="true" />
+            <span class="text-ink-muted">{fighterB} · rival</span>
           </li>
           <li class="flex items-center gap-1.5">
-            <span class="w-4 border-t border-dashed border-current" aria-hidden="true" />
-            <span class="text-ink-muted">desplazamiento</span>
+            <span class="w-4 border-t border-dashed border-gold" aria-hidden="true" />
+            <span class="text-ink-muted">ángulo / rango</span>
           </li>
           <li class="flex items-center gap-1.5">
-            <span class="w-4 border-t-2 border-current" aria-hidden="true" />
-            <span class="text-ink-muted">golpe</span>
+            <span class="w-4 border-t-2 border-crimson" aria-hidden="true" />
+            <span class="text-ink-muted">golpe / presión</span>
           </li>
         </ul>
       </figcaption>
     )
   }
 </figure>
+
+<script>
+  let diagramController: AbortController | undefined;
+  const activeTimers = new Set<number>();
+
+  function clearAllTimers() {
+    activeTimers.forEach((id) => window.clearInterval(id));
+    activeTimers.clear();
+  }
+
+  function cleanupTacticalDiagrams() {
+    clearAllTimers();
+    diagramController?.abort();
+    diagramController = undefined;
+  }
+
+  function initTacticalDiagrams() {
+    cleanupTacticalDiagrams();
+
+    const figures = document.querySelectorAll<HTMLElement>('[data-tactical-diagram="interactive"]');
+    if (figures.length === 0) return;
+
+    diagramController = new AbortController();
+    const { signal } = diagramController;
+
+    figures.forEach((figure) => {
+      const tabs = Array.from(figure.querySelectorAll<HTMLButtonElement>("[data-phase-btn]"));
+      const panels = Array.from(figure.querySelectorAll<HTMLElement>("[data-phase-copy]"));
+      const autoBtn = figure.querySelector<HTMLButtonElement>("[data-phase-autoplay]");
+      const autoIcon = autoBtn?.querySelector<HTMLElement>("[data-autoplay-icon]");
+      const autoLabel = autoBtn?.querySelector<HTMLElement>("[data-autoplay-label]");
+      if (tabs.length === 0) return;
+
+      let timerId: number | undefined;
+
+      const syncAutoBtn = (playing: boolean) => {
+        if (!autoBtn) return;
+        autoBtn.setAttribute("aria-pressed", String(playing));
+        autoBtn.setAttribute(
+          "aria-label",
+          playing ? "Pausar reproducción automática" : "Reproducir secuencia automáticamente",
+        );
+        if (autoIcon) autoIcon.textContent = playing ? "❚❚" : "▶";
+        if (autoLabel) autoLabel.textContent = playing ? "Pausa" : "Auto";
+      };
+
+      const stopAuto = () => {
+        if (timerId !== undefined) {
+          window.clearInterval(timerId);
+          activeTimers.delete(timerId);
+          timerId = undefined;
+        }
+        syncAutoBtn(false);
+      };
+
+      const setPhase = (phaseId: string, focusTab = false) => {
+        figure.dataset.activePhase = phaseId;
+        tabs.forEach((btn) => {
+          const selected = btn.dataset.phaseBtn === phaseId;
+          btn.setAttribute("aria-selected", String(selected));
+          btn.tabIndex = selected ? 0 : -1;
+          if (selected && focusTab) btn.focus();
+        });
+        panels.forEach((panel) => {
+          panel.hidden = panel.dataset.phaseCopy !== phaseId;
+        });
+      };
+
+      const advancePhase = () => {
+        const current = figure.dataset.activePhase ?? "1";
+        const currentIdx = tabs.findIndex((t) => t.dataset.phaseBtn === current);
+        const nextIdx = (currentIdx + 1) % tabs.length;
+        const nextPhase = tabs[nextIdx]?.dataset.phaseBtn;
+        if (nextPhase) setPhase(nextPhase);
+      };
+
+      const startAuto = () => {
+        stopAuto();
+        syncAutoBtn(true);
+        advancePhase();
+        timerId = window.setInterval(advancePhase, 2800);
+        activeTimers.add(timerId);
+      };
+
+      autoBtn?.addEventListener(
+        "click",
+        () => {
+          if (timerId !== undefined) stopAuto();
+          else startAuto();
+        },
+        { signal },
+      );
+
+      tabs.forEach((btn, idx) => {
+        btn.addEventListener(
+          "click",
+          () => {
+            stopAuto();
+            const phaseId = btn.dataset.phaseBtn;
+            if (phaseId) setPhase(phaseId);
+          },
+          { signal },
+        );
+
+        btn.addEventListener(
+          "keydown",
+          (event) => {
+            if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== "Home" && event.key !== "End") {
+              return;
+            }
+            event.preventDefault();
+            stopAuto();
+            let nextIdx = idx;
+            if (event.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+            else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+            else if (event.key === "Home") nextIdx = 0;
+            else if (event.key === "End") nextIdx = tabs.length - 1;
+            const nextPhase = tabs[nextIdx]?.dataset.phaseBtn;
+            if (nextPhase) setPhase(nextPhase, true);
+          },
+          { signal },
+        );
+      });
+    });
+  }
+
+  document.addEventListener("astro:page-load", initTacticalDiagrams);
+  document.addEventListener("astro:before-swap", cleanupTacticalDiagrams);
+</script>

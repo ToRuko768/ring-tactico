@@ -3,6 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import AnalisisCard from "../components/AnalisisCard.astro";
 import TacticalDiagram from "../components/TacticalDiagram.astro";
 import MetricsBars from "../components/MetricsBars.astro";
+import RandomFightButton from "../components/RandomFightButton.astro";
 import {
   DISCIPLINES_MAP,
   getDisciplineCounts,
@@ -60,7 +61,7 @@ const keyConcepts = glossaryUsage.slice(0, 4);
           ajustes entre rounds. Análisis editorial para quienes ven el combate como ajedrez a alta velocidad.
         </p>
 
-        <div class="mt-10 flex flex-col gap-3 sm:flex-row">
+        <div class="mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <a
             href="/archivo"
             class="group inline-flex items-center justify-center gap-2 rounded-md bg-crimson px-6 py-3.5 font-display text-lg font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover"
@@ -74,9 +75,10 @@ const keyConcepts = glossaryUsage.slice(0, 4);
           >
             Glosario
           </a>
+          <RandomFightButton variant="hero" />
         </div>
 
-        <dl class="mt-14 grid max-w-lg grid-cols-3 gap-4 border-t border-border-subtle pt-8">
+        <dl class="mt-14 grid max-w-lg grid-cols-3 items-start gap-4 border-t border-border-subtle pt-8">
           {
             stats.map(({ value, label }) => (
               <div class="flex flex-col-reverse">
@@ -90,7 +92,12 @@ const keyConcepts = glossaryUsage.slice(0, 4);
 
       <!-- Panel "Estudio Destacado del Mes" -->
       <aside class="min-w-0 lg:col-span-5" aria-labelledby="spotlight-title" data-reveal data-reveal-delay="150">
-        <div class="rounded-2xl border border-border-subtle bg-surface/80 p-2 shadow-2xl shadow-black/50 backdrop-blur-sm">
+        <div
+          class:list={[
+            "tactical-spotlight overflow-hidden rounded-2xl border border-border-subtle bg-surface/80 p-2 shadow-2xl shadow-black/50 backdrop-blur-sm",
+            spotlightMeta && `tactical-spotlight-${spotlightMeta.accentKey}`,
+          ]}
+        >
           <div class="flex items-center justify-between gap-3 px-3 py-2.5">
             <p class="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-ink-muted">
               <span class="relative flex size-2" aria-hidden="true">
@@ -110,7 +117,11 @@ const keyConcepts = glossaryUsage.slice(0, 4);
                   class="block overflow-hidden rounded-xl border border-border-subtle transition-colors hover:border-crimson/60"
                   aria-label={`Ver diagrama y análisis: ${spotlight.data.title}`}
                 >
-                  <TacticalDiagram type={spotlight.data.diagramType} accent={spotlightMeta.accentKey} />
+                  <TacticalDiagram
+                    type={spotlight.data.diagramType}
+                    accent={spotlightMeta.accentKey}
+                    fighters={spotlight.data.fighters}
+                  />
                 </a>
                 <div class="px-3 pt-5 pb-3">
                   <p class="font-mono text-xs uppercase tracking-widest text-ink-muted">
@@ -125,7 +136,7 @@ const keyConcepts = glossaryUsage.slice(0, 4);
                     «{spotlight.data.keyTakeaway}»
                   </p>
                   <div class="mt-5">
-                    <MetricsBars metrics={spotlight.data.metrics} compact />
+                    <MetricsBars metrics={spotlight.data.metrics} fighterName={spotlight.data.fighters[0]} compact />
                   </div>
                   <a
                     href={`/analisis/${spotlight.id}`}
@@ -199,8 +210,9 @@ const keyConcepts = glossaryUsage.slice(0, 4);
               <a
                 href={`/disciplina/${d.slug}`}
                 class:list={[
-                  "group flex h-full flex-col rounded-xl border border-border-subtle bg-canvas p-6 transition duration-300 ease-snap",
+                  "tactical-spotlight group flex h-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-canvas p-6 transition duration-300 ease-snap",
                   "hover:bg-surface-elevated motion-safe:hover:-translate-y-1",
+                  `tactical-spotlight-${d.accentKey}`,
                   d.accent.hoverBorder,
                 ]}
               >

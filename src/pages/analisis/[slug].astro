@@ -46,6 +46,12 @@ const {
 
 const meta = DISCIPLINES_MAP[discipline];
 
+const glowClass = {
+  crimson: "from-crimson/15",
+  gold: "from-gold/15",
+  ice: "from-ice/15",
+}[meta.accentKey];
+
 const [{ Content, headings }, glossaryTerms, relatedAnalisis] = await Promise.all([
   render(entry),
   getGlossaryTermsForAnalisis(entry),
@@ -68,7 +74,10 @@ const tocHeadings = headings.filter((h) => h.depth === 2);
     <!-- Cabecera editorial -->
     <header class="relative overflow-hidden border-b border-border-subtle bg-tactical-grid">
       <div
-        class="pointer-events-none absolute -top-48 -right-48 size-128 rounded-full bg-radial from-crimson/15 to-transparent to-70%"
+        class:list={[
+          "pointer-events-none absolute -top-48 -right-48 size-128 rounded-full bg-radial to-transparent to-70%",
+          glowClass,
+        ]}
         aria-hidden="true"
       >
       </div>
@@ -120,40 +129,94 @@ const tocHeadings = headings.filter((h) => h.depth === 2);
           </span>
         </div>
 
-        <!-- Enfrentamiento + Título + Bajada -->
-        <p class="mt-6 font-mono text-xs uppercase tracking-widest text-ink-muted sm:text-sm">
-          {fighters[0]}<span class:list={["mx-2 font-semibold", meta.accent.text]}>vs.</span>{fighters[1]}
-        </p>
-
-        <h1 class="mt-3 max-w-4xl text-balance font-display text-4xl font-extrabold uppercase leading-none tracking-tight text-ink sm:text-5xl lg:text-6xl">
+        <!-- Título + Bajada -->
+        <h1 class="mt-5 max-w-4xl text-balance font-display text-4xl font-extrabold uppercase leading-none tracking-tight text-ink sm:text-5xl lg:text-6xl">
           {title}
         </h1>
 
-        <p class="mt-5 max-w-3xl text-base leading-relaxed text-ink-muted sm:text-lg">
+        <p class="mt-4 max-w-3xl text-base leading-relaxed text-ink-muted sm:text-lg">
           {subtitle}
         </p>
 
-        <!-- Metadatos del combate -->
-        <dl class="mt-8 grid gap-4 border-t border-border-subtle pt-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="min-w-0">
-            <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">División</dt>
-            <dd class="mt-1 text-sm font-semibold text-ink">{division}</dd>
+        <!-- Ficha de combate ("Tale of the Tape") -->
+        <div
+          class="mt-8 overflow-hidden rounded-2xl border border-border-subtle bg-surface/90 backdrop-blur-sm"
+          aria-label="Ficha técnica del combate"
+        >
+          <!-- Banda de cartelera: Protagonista vs. Rival -->
+          <div class="grid gap-4 border-b border-border-subtle bg-canvas/55 px-5 py-4 sm:grid-cols-11 sm:items-center sm:px-6">
+            <div class="min-w-0 sm:col-span-5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 rounded border border-gold/40 bg-gold/10 px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-widest text-gold">
+                  <span class="size-1.5 rounded-full bg-gold" aria-hidden="true" />
+                  Enfoque del estudio
+                </span>
+              </div>
+              <p class="mt-2 font-display text-2xl font-extrabold uppercase leading-tight tracking-tight text-ink sm:text-3xl">
+                {fighters[0]}
+              </p>
+            </div>
+
+            <div class="flex items-center gap-3 sm:col-span-1 sm:justify-center" aria-hidden="true">
+              <span class="h-px flex-1 bg-border-subtle sm:hidden" />
+              <span
+                class:list={[
+                  "inline-flex size-9 shrink-0 items-center justify-center rounded-full border font-display text-sm font-extrabold uppercase tracking-wider",
+                  meta.accent.border,
+                  meta.accent.bg,
+                  meta.accent.text,
+                ]}
+              >
+                VS
+              </span>
+              <span class="h-px flex-1 bg-border-subtle sm:hidden" />
+            </div>
+
+            <div class="min-w-0 sm:col-span-5 sm:text-right">
+              <p class="font-mono text-xs uppercase tracking-widest text-ink-muted">Rival analizado</p>
+              <p class="mt-2 font-display text-2xl font-bold uppercase leading-tight tracking-tight text-ink-muted sm:text-3xl">
+                {fighters[1]}
+              </p>
+            </div>
           </div>
-          <div class="min-w-0">
-            <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Evento</dt>
-            <dd class="mt-1 text-sm font-semibold text-ink">{event}</dd>
-          </div>
-          <div class="min-w-0">
-            <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Publicación</dt>
-            <dd class="mt-1 font-mono text-sm text-ink">
-              <time datetime={publishedAt.toISOString()}>{formatDate(publishedAt)}</time>
-            </dd>
-          </div>
-          <div class="min-w-0">
-            <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Lectura estimada</dt>
-            <dd class="mt-1 font-mono text-sm text-ink">{readingTime} min</dd>
-          </div>
-        </dl>
+
+          <!-- Banda estructurada de metadatos -->
+          <dl class="grid grid-cols-2 divide-y divide-border-subtle sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0 lg:divide-x">
+            <div class="min-w-0 px-4 py-3.5 sm:px-5">
+              <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Disciplina</dt>
+              <dd class="mt-1">
+                <a
+                  href={`/disciplina/${discipline}`}
+                  class:list={["font-mono text-xs font-semibold uppercase tracking-wider hover:underline", meta.accent.text]}
+                >
+                  {meta.name}
+                </a>
+              </dd>
+            </div>
+            <div class="min-w-0 px-4 py-3.5 sm:px-5">
+              <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Dificultad</dt>
+              <dd class="mt-1 text-sm font-semibold text-ink">{difficulty}</dd>
+            </div>
+            <div class="min-w-0 px-4 py-3.5 sm:px-5">
+              <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">División</dt>
+              <dd class="mt-1 text-sm font-semibold text-ink">{division}</dd>
+            </div>
+            <div class="min-w-0 px-4 py-3.5 sm:px-5">
+              <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Evento</dt>
+              <dd class="mt-1 text-sm font-semibold text-ink">{event}</dd>
+            </div>
+            <div class="min-w-0 px-4 py-3.5 sm:px-5">
+              <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Publicación</dt>
+              <dd class="mt-1 font-mono text-sm text-ink">
+                <time datetime={publishedAt.toISOString()}>{formatDate(publishedAt)}</time>
+              </dd>
+            </div>
+            <div class="min-w-0 px-4 py-3.5 sm:px-5">
+              <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Lectura</dt>
+              <dd class="mt-1 font-mono text-sm text-ink">{readingTime} min</dd>
+            </div>
+          </dl>
+        </div>
       </div>
     </header>
 
@@ -162,34 +225,30 @@ const tocHeadings = headings.filter((h) => h.depth === 2);
       class="mx-auto max-w-7xl px-4 pt-10 sm:px-6 md:pt-14 lg:px-8"
       aria-label="Resumen táctico y métricas"
     >
-      <div class="grid gap-6 lg:grid-cols-12 lg:items-start">
-        <!-- Diagrama táctico completo -->
-        <div
-          class="min-w-0 overflow-hidden rounded-2xl border border-border-subtle bg-surface lg:col-span-7"
-          data-reveal
-        >
-          <TacticalDiagram type={diagramType} accent={meta.accentKey} />
-        </div>
-
-        <!-- Métricas + Lección clave -->
-        <div class="flex min-w-0 flex-col gap-6 lg:col-span-5" data-reveal data-reveal-delay="100">
-          <div class="rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6">
-            <div class="mb-5 flex items-center justify-between gap-2 border-b border-border-subtle pb-3">
-              <h2 class="font-display text-xl font-bold uppercase tracking-wide text-ink">
-                Perfil de métricas
-              </h2>
-              <span class="font-mono text-xs uppercase tracking-widest text-ink-muted">Escala 0–100</span>
-            </div>
-            <MetricsBars metrics={metrics} />
+      <div class="grid items-start gap-6 lg:grid-cols-12">
+        <!-- Columna izquierda: Diagrama táctico interactivo + Lección clave -->
+        <div class="flex min-w-0 flex-col gap-6 lg:col-span-7">
+          <div
+            class="min-w-0 overflow-hidden rounded-2xl border border-border-subtle bg-surface"
+            data-reveal
+          >
+            <TacticalDiagram type={diagramType} accent={meta.accentKey} fighters={fighters} interactive />
           </div>
 
-          <div class="rounded-2xl border border-gold/40 bg-surface p-5 sm:p-6">
+          <div class="rounded-2xl border border-gold/40 bg-surface p-5 sm:p-6" data-reveal data-reveal-delay="120">
             <p class="font-mono text-xs font-semibold uppercase tracking-widest text-gold">
               Lección clave
             </p>
             <p class="mt-2.5 text-sm leading-relaxed text-ink sm:text-base">
               {keyTakeaway}
             </p>
+          </div>
+        </div>
+
+        <!-- Columna derecha: Perfil táctico con radar SVG -->
+        <div class="min-w-0 lg:col-span-5" data-reveal data-reveal-delay="100">
+          <div class="rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6">
+            <MetricsBars metrics={metrics} fighterName={fighters[0]} showRadar />
           </div>
         </div>
       </div>

@@ -29,6 +29,12 @@ const normalizeText = (value: string): string =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
+const disciplineFilterPressedClass: Record<string, string> = {
+  boxeo: "aria-pressed:border-crimson aria-pressed:bg-crimson aria-pressed:text-ink",
+  mma: "aria-pressed:border-gold aria-pressed:bg-gold/15 aria-pressed:text-gold",
+  kickboxing: "aria-pressed:border-ice aria-pressed:bg-ice/15 aria-pressed:text-ice",
+};
+
 const categoryCounts = Object.fromEntries(
   GLOSSARY_CATEGORIES.map((cat) => [
     cat,
@@ -167,7 +173,10 @@ const categoryCounts = Object.fromEntries(
                   type="button"
                   data-glosario-discipline={slug}
                   aria-pressed="false"
-                  class="rounded-lg border border-border-subtle bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink aria-pressed:border-gold aria-pressed:bg-gold/15 aria-pressed:text-gold"
+                  class:list={[
+                    "rounded-lg border border-border-subtle bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink",
+                    disciplineFilterPressedClass[slug],
+                  ]}
                 >
                   {slug === "mma" ? "MMA" : DISCIPLINES_MAP[slug].name}
                 </button>
@@ -195,7 +204,7 @@ const categoryCounts = Object.fromEntries(
     </div>
 
     <!-- Tarjetas del glosario -->
-    <ul id="glosario-list" class="mt-6 grid gap-6 lg:grid-cols-2" data-total={totalCount}>
+    <ul id="glosario-list" class="mt-6 grid items-start gap-6 lg:grid-cols-2" data-total={totalCount}>
       {
         enrichedTerms.map(({ term, Content, relatedAnalisis }) => {
           const searchBlob = normalizeText(
@@ -216,7 +225,7 @@ const categoryCounts = Object.fromEntries(
               data-category={term.data.category}
               data-disciplines={term.data.disciplines.join(",")}
               data-search={searchBlob}
-              class="glossary-card flex min-w-0 scroll-mt-24 flex-col rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6"
+              class="glossary-card tactical-spotlight tactical-spotlight-gold flex min-w-0 scroll-mt-24 flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6"
             >
               {/* Meta superior: categoría + dificultad */}
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -302,7 +311,7 @@ const categoryCounts = Object.fromEntries(
               {/* Acordeón nativo: detalle técnico + cómo contrarrestarlo */}
               <details
                 data-glosario-details
-                class="glossary-details group mt-auto pt-5"
+                class="glossary-details group mt-5"
               >
                 <summary class="flex cursor-pointer select-none items-center justify-between gap-3 rounded-xl border border-border-subtle bg-canvas px-4 py-3 font-mono text-xs font-semibold uppercase tracking-widest text-ink-muted transition-colors hover:border-crimson/60 hover:text-ink group-open:rounded-b-none group-open:border-crimson/40 group-open:text-ink">
                   <span>Ver detalle técnico y contraataque</span>

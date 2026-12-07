@@ -8,7 +8,7 @@ export type GlosarioEntry = CollectionEntry<"glosario">;
    Metadatos de disciplinas
    Las clases de acento se escriben completas para que Tailwind v4 las detecte.
    -------------------------------------------------------------------------- */
-export type AccentKey = "crimson" | "gold" | "ink";
+export type AccentKey = "crimson" | "gold" | "ice";
 
 export interface DisciplineMeta {
   slug: Discipline;
@@ -66,13 +66,13 @@ export const DISCIPLINES_MAP: Readonly<Record<Discipline, DisciplineMeta>> = {
     description:
       "Cuatro extremidades y la distancia más larga del striking: combinaciones de golpe y patada, ritmo y gestión del castigo acumulado.",
     tacticalFocus: ["Gestión de distancia", "Low kick", "Fintas de nivel", "Volumen"],
-    accentKey: "ink",
+    accentKey: "ice",
     accent: {
-      text: "text-ink",
-      border: "border-ink/40",
-      bg: "bg-ink/10",
-      hoverBorder: "hover:border-ink/60",
-      groupHoverText: "group-hover:text-ink",
+      text: "text-ice",
+      border: "border-ice/40",
+      bg: "bg-ice/10",
+      hoverBorder: "hover:border-ice/60",
+      groupHoverText: "group-hover:text-ice",
     },
   },
 };

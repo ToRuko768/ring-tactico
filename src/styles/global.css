@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@source inline("lg:grid lg:grid-cols-12 lg:col-span-8 lg:col-span-4 lg:gap-12 lg:sticky lg:top-24");
+@source inline("lg:grid lg:grid-cols-12 lg:col-span-8 lg:col-span-4 lg:gap-12 lg:sticky lg:top-24 items-start text-crimson border-crimson/40 bg-crimson/10 hover:border-crimson/60 group-hover:text-crimson from-crimson/15 text-gold border-gold/40 bg-gold/10 hover:border-gold/60 group-hover:text-gold from-gold/15 text-ice border-ice/40 bg-ice/10 hover:border-ice/60 group-hover:text-ice from-ice/15 aria-pressed:border-ice aria-pressed:bg-ice/15 aria-pressed:text-ice aria-pressed:border-gold aria-pressed:bg-gold/15 aria-pressed:text-gold aria-pressed:border-crimson aria-pressed:bg-crimson aria-pressed:text-ink");
 
 /* ==========================================================================
    Ring Táctico — Design tokens (Tailwind CSS v4.3, CSS-first)
@@ -17,6 +17,8 @@
   --color-crimson: #dc2626;
   --color-crimson-hover: #ef4444;
   --color-gold: #f59e0b;
+  --color-ice: #38bdf8;
+  --color-ice-hover: #7dd3fc;
 
   /* Tinta */
   --color-ink: #fafafa;
@@ -336,6 +338,73 @@
       0 0 0 1px color-mix(in oklab, var(--color-crimson) 45%, transparent),
       0 18px 40px -16px color-mix(in oklab, var(--color-crimson) 25%, transparent);
   }
+
+  /* Spotlight sutil en tarjetas editoriales (solo puntero fino en escritorio) */
+  .tactical-spotlight {
+    position: relative;
+    --spot-x: 50%;
+    --spot-y: 0%;
+    --spot-color: var(--color-crimson);
+  }
+
+  .tactical-spotlight-crimson {
+    --spot-color: var(--color-crimson);
+  }
+
+  .tactical-spotlight-gold {
+    --spot-color: var(--color-gold);
+  }
+
+  .tactical-spotlight-ice {
+    --spot-color: var(--color-ice);
+  }
+
+  .tactical-spotlight::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 260ms var(--ease-snap);
+    background: radial-gradient(
+      280px circle at var(--spot-x) var(--spot-y),
+      color-mix(in oklab, var(--spot-color) 14%, transparent),
+      transparent 72%
+    );
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .tactical-spotlight:hover::after {
+      opacity: 1;
+    }
+  }
+
+  @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+    .tactical-spotlight::after {
+      display: none;
+    }
+  }
+
+  /* Pizarra táctica interactiva de 3 fases */
+  .tactical-diagram-interactive [data-phase] {
+    transition:
+      opacity 280ms var(--ease-snap),
+      transform 280ms var(--ease-snap);
+  }
+
+  .tactical-diagram-interactive[data-active-phase="1"] [data-phase]:not([data-phase~="1"]),
+  .tactical-diagram-interactive[data-active-phase="2"] [data-phase]:not([data-phase~="2"]),
+  .tactical-diagram-interactive[data-active-phase="3"] [data-phase]:not([data-phase~="3"]) {
+    opacity: 0.14;
+  }
+
+  .tactical-diagram-interactive[data-active-phase="1"] [data-phase~="1"],
+  .tactical-diagram-interactive[data-active-phase="2"] [data-phase~="2"],
+  .tactical-diagram-interactive[data-active-phase="3"] [data-phase~="3"] {
+    opacity: 1;
+  }
 }
 
 /* Todo el movimiento vive aquí: solo se activa si el usuario no pidió reducirlo. */
@@ -407,11 +476,19 @@
   .tactical-pulse,
   .tactical-draw,
   .tactical-head,
-  .metric-fill {
+  .metric-fill,
+  .tactical-diagram-interactive [data-phase] {
     animation: none !important;
     transition: none !important;
-    opacity: 1;
     translate: none;
+  }
+
+  [data-reveal],
+  .tactical-flow,
+  .tactical-draw,
+  .tactical-head,
+  .metric-fill {
+    opacity: 1;
   }
 
   .tactical-pulse {

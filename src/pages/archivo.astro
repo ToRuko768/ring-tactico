@@ -13,6 +13,13 @@ const normalizeText = (value: string): string =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
+const disciplineFilterPressedClass: Record<string, string> = {
+  todas: "aria-pressed:border-crimson aria-pressed:bg-crimson aria-pressed:text-ink",
+  boxeo: "aria-pressed:border-crimson aria-pressed:bg-crimson aria-pressed:text-ink",
+  mma: "aria-pressed:border-gold aria-pressed:bg-gold/15 aria-pressed:text-gold",
+  kickboxing: "aria-pressed:border-ice aria-pressed:bg-ice/15 aria-pressed:text-ice",
+};
+
 const disciplineOptions = [
   { value: "todas", label: "Todas", count: totalCount },
   ...DISCIPLINES.map((slug) => ({
@@ -136,10 +143,13 @@ const disciplineOptions = [
                   type="button"
                   data-filter-discipline={opt.value}
                   aria-pressed={opt.value === "todas" ? "true" : "false"}
-                  class="group inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink aria-pressed:border-crimson aria-pressed:bg-crimson aria-pressed:text-ink"
+                  class:list={[
+                    "group inline-flex items-center gap-2 rounded-lg border border-border-subtle bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink",
+                    disciplineFilterPressedClass[opt.value],
+                  ]}
                 >
                   <span>{opt.label}</span>
-                  <span class="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-xs tabular-nums text-ink-muted group-aria-pressed:bg-canvas/25 group-aria-pressed:text-ink">
+                  <span class="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-xs tabular-nums text-ink-muted group-aria-pressed:bg-canvas/25 group-aria-pressed:text-current">
                     {opt.count}
                   </span>
                 </button>
@@ -482,5 +492,11 @@ const disciplineOptions = [
     applyFilters(false);
   }
 
+  function cleanupArchivo() {
+    archivoController?.abort();
+    archivoController = undefined;
+  }
+
   document.addEventListener("astro:page-load", initArchivo);
+  document.addEventListener("astro:before-swap", cleanupArchivo);
 </script>

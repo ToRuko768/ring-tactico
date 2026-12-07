@@ -95,6 +95,49 @@ const fullTitle = title.includes("Ring Táctico") ? title : `${title} | Ring Tá
       }
 
       document.addEventListener("astro:page-load", initReveal);
+
+      /*
+       * Spotlight táctico: actualiza --spot-x y --spot-y en tarjetas editoriales
+       * únicamente en dispositivos con puntero fino y sin reducción de movimiento.
+       */
+      let spotlightController: AbortController | undefined;
+
+      function cleanupSpotlight() {
+        spotlightController?.abort();
+        spotlightController = undefined;
+      }
+
+      function initSpotlight() {
+        cleanupSpotlight();
+
+        const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!finePointer || reduceMotion) return;
+
+        const cards = document.querySelectorAll<HTMLElement>(".tactical-spotlight");
+        if (cards.length === 0) return;
+
+        spotlightController = new AbortController();
+        const { signal } = spotlightController;
+
+        cards.forEach((card) => {
+          card.addEventListener(
+            "pointermove",
+            (event) => {
+              if (event.pointerType !== "mouse") return;
+              const rect = card.getBoundingClientRect();
+              const x = event.clientX - rect.left;
+              const y = event.clientY - rect.top;
+              card.style.setProperty("--spot-x", `${x.toFixed(1)}px`);
+              card.style.setProperty("--spot-y", `${y.toFixed(1)}px`);
+            },
+            { passive: true, signal },
+          );
+        });
+      }
+
+      document.addEventListener("astro:page-load", initSpotlight);
+      document.addEventListener("astro:before-swap", cleanupSpotlight);
     </script>
   </body>
 </html>
