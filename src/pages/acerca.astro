@@ -1,0 +1,299 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import TacticalDiagram from "../components/TacticalDiagram.astro";
+import { getTacticalStats, padNumber, type AccentKey } from "../lib/tactica";
+import type { DiagramType } from "../lib/taxonomia";
+
+const stats = await getTacticalStats();
+
+const metricsGuide = [
+  {
+    code: "M-01",
+    name: "Distancia",
+    tagline: "Alcance y control espacial",
+    description:
+      "Mide cómo un peleador gestiona la línea de fuego: entrar en rango propio, negar el del rival y ganar ángulos con el juego de pies.",
+  },
+  {
+    code: "M-02",
+    name: "Ritmo",
+    tagline: "Cadencia, fintas y tempo",
+    description:
+      "Evalúa el control del reloj interno del combate: romper patrones, imponer pausas y acelerar justo en las ventanas abiertas.",
+  },
+  {
+    code: "M-03",
+    name: "Defensa",
+    tagline: "Estructura bajo presión",
+    description:
+      "Analiza la economía defensiva: guardia activa, salidas en diagonal, chequeos de patadas y protección sin perder capacidad de respuesta.",
+  },
+  {
+    code: "M-04",
+    name: "Ajuste",
+    tagline: "Adaptación en tiempo real",
+    description:
+      "Valora la inteligencia entre asaltos: leer el plan rival, corregir errores a tiempo y construir trampas sobre hábitos repetidos.",
+  },
+];
+
+const diagramArchetypes: {
+  type: DiagramType;
+  code: string;
+  name: string;
+  accent: AccentKey;
+  summary: string;
+}[] = [
+  {
+    type: "pendulo",
+    code: "RT-01",
+    name: "Péndulo",
+    accent: "crimson",
+    summary: "Entrada corta con jab o 1-2 y salida en diagonal fuera del alcance rival.",
+  },
+  {
+    type: "corte-ring",
+    code: "RT-02",
+    name: "Corte de ring",
+    accent: "crimson",
+    summary: "Desplazamiento lateral-diagonal que cierra salidas y empuja hacia la esquina.",
+  },
+  {
+    type: "trampa-finta",
+    code: "RT-03",
+    name: "Trampa de finta",
+    accent: "gold",
+    summary: "Amenaza creíble en un nivel para provocar reacción defensiva y abrir otro hueco.",
+  },
+  {
+    type: "presion-jaula",
+    code: "RT-04",
+    name: "Presión de jaula",
+    accent: "gold",
+    summary: "Avance estructurado que respalda al rival contra la malla y anula su retroceso.",
+  },
+  {
+    type: "low-kick",
+    code: "RT-05",
+    name: "Low kick",
+    accent: "ink",
+    summary: "Castigo acumulado a la pierna adelantada para deteriorar la base y movilidad rival.",
+  },
+  {
+    type: "contragolpe",
+    code: "RT-06",
+    name: "Contragolpe",
+    accent: "crimson",
+    summary: "Lectura de distancia que deja corto el ataque rival y responde en el mismo tiempo.",
+  },
+];
+
+const stackSpecs = [
+  {
+    label: "Framework",
+    value: "Astro v7",
+    detail: "Arquitectura estática ultrarrápida con <ClientRouter /> y cero JavaScript innecesario.",
+  },
+  {
+    label: "Datos y contenido",
+    value: "Content Collections + Zod",
+    detail: "Colecciones Markdown fuertemente tipadas con validación de integridad referencial en build.",
+  },
+  {
+    label: "Sistema visual",
+    value: "Tailwind CSS v4.3",
+    detail: "Tokens CSS-first en @theme, utilidades nativas y soporte estricto de prefers-reduced-motion.",
+  },
+  {
+    label: "Gráficos tácticos",
+    value: "SVG paramétrico nativo",
+    detail: "Seis arquetipos vectoriales generados desde código: nítidos a cualquier resolución y sin assets externos.",
+  },
+];
+---
+
+<BaseLayout
+  title="Acerca de Ring Táctico"
+  description="Manifiesto editorial, metodología de análisis, escala de métricas tácticas, arquetipos de diagramas y ficha técnica de Ring Táctico."
+>
+  <!-- Hero editorial -->
+  <section class="relative overflow-hidden border-b border-border-subtle bg-tactical-grid">
+    <div
+      class="pointer-events-none absolute -top-48 -right-48 size-128 rounded-full bg-radial from-crimson/15 to-transparent to-70%"
+      aria-hidden="true"
+    >
+    </div>
+    <div
+      class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-canvas to-transparent"
+      aria-hidden="true"
+    >
+    </div>
+
+    <div class="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+      <p class="font-mono text-xs uppercase tracking-widest text-crimson">Manifiesto editorial</p>
+      <h1 class="mt-3 max-w-4xl text-balance font-display text-5xl font-extrabold uppercase leading-none tracking-tight sm:text-6xl lg:text-7xl">
+        Leer el combate <span class="text-crimson">más allá</span> del intercambio
+      </h1>
+      <p class="mt-5 max-w-3xl text-base leading-relaxed text-ink-muted sm:text-lg">
+        Ring Táctico nace con una premisa simple: detrás de cada nocaut, derribo o decisión dominante hay una secuencia
+        de decisiones espaciales y temporales. No cubrimos rumores ni carteleras; diseccionamos el <strong class="font-semibold text-ink">porqué</strong> de lo que funciona sobre la lona.
+      </p>
+
+      <!-- Métricas reales del archivo -->
+      <dl class="mt-10 grid max-w-2xl grid-cols-3 gap-4 border-t border-border-subtle pt-6 sm:gap-6">
+        <div class="min-w-0">
+          <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Estudios</dt>
+          <dd class="mt-1 font-display text-3xl font-extrabold tabular-nums text-ink sm:text-4xl">
+            {padNumber(stats.totalAnalisis)}
+          </dd>
+        </div>
+        <div class="min-w-0">
+          <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Disciplinas</dt>
+          <dd class="mt-1 font-display text-3xl font-extrabold tabular-nums text-crimson sm:text-4xl">
+            {padNumber(stats.totalDisciplinas)}
+          </dd>
+        </div>
+        <div class="min-w-0">
+          <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Conceptos</dt>
+          <dd class="mt-1 font-display text-3xl font-extrabold tabular-nums text-gold sm:text-4xl">
+            {padNumber(stats.totalConceptos)}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Metodología de lectura y las 4 métricas tácticas -->
+  <section class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8" aria-labelledby="metodologia-heading">
+    <div class="grid gap-10 lg:grid-cols-12">
+      <div class="min-w-0 lg:col-span-5" data-reveal>
+        <p class="font-mono text-xs uppercase tracking-widest text-gold">Metodología</p>
+        <h2
+          id="metodologia-heading"
+          class="mt-2 font-display text-4xl font-extrabold uppercase leading-none tracking-tight sm:text-5xl"
+        >
+          Cómo leemos una pelea
+        </h2>
+        <p class="mt-4 text-sm leading-relaxed text-ink-muted sm:text-base">
+          Cada estudio sigue un protocolo en tres capas: primero identificamos el problema táctico central y su
+          geometría en un diagrama cenital; luego cuantificamos el rendimiento en cuatro ejes de 0 a 100; por último,
+          conectamos cada mecanismo con el glosario técnico para construir un mapa de aprendizaje reutilizable.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a
+            href="/archivo"
+            class="inline-flex items-center justify-center gap-2 rounded-md bg-crimson px-5 py-3 font-display text-base font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover"
+          >
+            Explorar el Archivo →
+          </a>
+          <a
+            href="/glosario"
+            class="inline-flex items-center justify-center rounded-md border border-border-subtle bg-surface px-5 py-3 font-display text-base font-bold uppercase tracking-wider text-ink transition-colors hover:border-gold hover:text-gold"
+          >
+            Ver Glosario
+          </a>
+        </div>
+      </div>
+
+      <ul class="grid gap-6 sm:grid-cols-2 lg:col-span-7">
+        {
+          metricsGuide.map((metric, index) => (
+            <li
+              class="min-w-0 rounded-2xl border border-border-subtle bg-surface p-6"
+              data-reveal
+              data-reveal-delay={String(index * 80)}
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs uppercase tracking-widest text-crimson">{metric.code}</span>
+                <span class="font-mono text-xs text-ink-muted">0–100</span>
+              </div>
+              <h3 class="mt-2 font-display text-2xl font-extrabold uppercase tracking-tight text-ink">
+                {metric.name}
+              </h3>
+              <p class="mt-1 font-mono text-xs uppercase tracking-wider text-gold">{metric.tagline}</p>
+              <p class="mt-3 text-sm leading-relaxed text-ink-muted">{metric.description}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <!-- Galería compacta de los 6 arquetipos de diagrama táctico -->
+  <section class="border-t border-border-subtle bg-surface/40" aria-labelledby="arquetipos-heading">
+    <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+      <div class="max-w-2xl">
+        <p class="font-mono text-xs uppercase tracking-widest text-crimson">Lenguaje visual</p>
+        <h2
+          id="arquetipos-heading"
+          class="mt-2 font-display text-4xl font-extrabold uppercase leading-none tracking-tight sm:text-5xl"
+        >
+          Los 6 arquetipos de diagrama
+        </h2>
+        <p class="mt-3 text-sm leading-relaxed text-ink-muted sm:text-base">
+          Todo estudio incluye un plano técnico en SVG que abstrae desplazamientos (línea punteada), golpes (trazo
+          continuo) y zonas de presión.
+        </p>
+      </div>
+
+      <ul class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {
+          diagramArchetypes.map((item, index) => (
+            <li
+              class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface"
+              data-reveal
+              data-reveal-delay={String((index % 3) * 80)}
+            >
+              <div class="border-b border-border-subtle">
+                <TacticalDiagram type={item.type} accent={item.accent} compact />
+              </div>
+              <div class="flex flex-1 flex-col p-6">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono text-xs uppercase tracking-widest text-gold">{item.code}</span>
+                </div>
+                <h3 class="mt-1.5 font-display text-2xl font-bold uppercase tracking-tight text-ink">
+                  {item.name}
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-ink-muted">{item.summary}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <!-- Ficha técnica del stack -->
+  <section class="border-t border-border-subtle" aria-labelledby="stack-heading">
+    <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+      <div class="max-w-2xl">
+        <p class="font-mono text-xs uppercase tracking-widest text-gold">Arquitectura</p>
+        <h2
+          id="stack-heading"
+          class="mt-2 font-display text-4xl font-extrabold uppercase leading-none tracking-tight sm:text-5xl"
+        >
+          Ficha técnica del stack
+        </h2>
+        <p class="mt-3 text-sm leading-relaxed text-ink-muted sm:text-base">
+          Diseñado para velocidad de lectura, accesibilidad real y mantenimiento tipado de extremo a extremo.
+        </p>
+      </div>
+
+      <dl class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {
+          stackSpecs.map((spec, index) => (
+            <div
+              class="min-w-0 rounded-2xl border border-border-subtle bg-surface p-6"
+              data-reveal
+              data-reveal-delay={String(index * 70)}
+            >
+              <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">{spec.label}</dt>
+              <dd class="mt-2 font-display text-2xl font-bold uppercase tracking-tight text-ink">{spec.value}</dd>
+              <p class="mt-2 text-sm leading-relaxed text-ink-muted">{spec.detail}</p>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+</BaseLayout>

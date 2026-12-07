@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@source inline("lg:grid lg:grid-cols-12 lg:col-span-8 lg:col-span-4 lg:gap-12 lg:sticky lg:top-24");
 
 /* ==========================================================================
    Ring Táctico — Design tokens (Tailwind CSS v4.3, CSS-first)
@@ -157,6 +158,183 @@
 
   .metric-fill {
     transform-origin: left center;
+  }
+
+  /* Tipografía editorial para artículos Markdown */
+  .prose-tactica {
+    color: var(--color-ink-muted);
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+
+  @media (width >= 40rem) {
+    .prose-tactica {
+      font-size: 1.125rem;
+      line-height: 1.75;
+    }
+  }
+
+  .prose-tactica > :first-child {
+    margin-top: 0;
+  }
+
+  .prose-tactica > :last-child {
+    margin-bottom: 0;
+  }
+
+  .prose-tactica h2 {
+    margin-top: 2.5rem;
+    margin-bottom: 1rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--color-border-subtle);
+    scroll-margin-top: 6rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.625rem, 2.4vw, 2rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: var(--color-ink);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .prose-tactica h2::before {
+    content: "";
+    width: 3px;
+    height: 1.15em;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background-color: var(--color-crimson);
+  }
+
+  .prose-tactica > h2:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .prose-tactica h3 {
+    margin-top: 1.75rem;
+    margin-bottom: 0.75rem;
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--color-ink);
+  }
+
+  .prose-tactica p {
+    margin-bottom: 1.35rem;
+  }
+
+  /* Variante compacta para acordeones del glosario */
+  .prose-tactica-compact {
+    font-size: 0.9375rem;
+    line-height: 1.7;
+  }
+
+  .prose-tactica-compact p {
+    margin-bottom: 1rem;
+  }
+
+  /* Acordeón nativo sin marcador por defecto del navegador */
+  .glossary-details > summary {
+    list-style: none;
+  }
+
+  .glossary-details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .prose-tactica strong,
+  .prose-tactica b {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .prose-tactica em {
+    color: var(--color-ink);
+  }
+
+  .prose-tactica ul,
+  .prose-tactica ol {
+    margin-top: 1rem;
+    margin-bottom: 1.5rem;
+    padding-left: 1.25rem;
+  }
+
+  .prose-tactica ul {
+    list-style-type: disc;
+  }
+
+  .prose-tactica ol {
+    list-style-type: decimal;
+  }
+
+  .prose-tactica li {
+    margin-bottom: 0.5rem;
+    padding-left: 0.25rem;
+  }
+
+  .prose-tactica li::marker {
+    color: var(--color-crimson);
+  }
+
+  .prose-tactica blockquote {
+    margin-block: 1.75rem;
+    border-left: 3px solid var(--color-gold);
+    border-radius: 0 0.75rem 0.75rem 0;
+    background-color: var(--color-surface);
+    padding: 1rem 1.25rem;
+    color: var(--color-ink);
+  }
+
+  .prose-tactica blockquote p:last-child {
+    margin-bottom: 0;
+  }
+
+  .prose-tactica a {
+    color: var(--color-crimson);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transition: color 150ms ease;
+  }
+
+  .prose-tactica a:hover {
+    color: var(--color-crimson-hover);
+  }
+
+  .prose-tactica code {
+    border-radius: 0.25rem;
+    background-color: var(--color-surface-elevated);
+    padding: 0.125rem 0.375rem;
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    color: var(--color-ink);
+  }
+
+  .prose-tactica hr {
+    margin-block: 2rem;
+    border-color: var(--color-border-subtle);
+  }
+
+  /* Resaltado al navegar a un término específico del glosario (/glosario#<id>) */
+  .glossary-card {
+    scroll-margin-top: 6rem;
+    transition:
+      border-color 250ms var(--ease-snap),
+      background-color 250ms var(--ease-snap),
+      box-shadow 250ms var(--ease-snap);
+  }
+
+  .glossary-card:target {
+    border-color: var(--color-crimson);
+    background-color: var(--color-surface-elevated);
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--color-crimson) 45%, transparent),
+      0 18px 40px -16px color-mix(in oklab, var(--color-crimson) 25%, transparent);
   }
 }
 

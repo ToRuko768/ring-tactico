@@ -1,0 +1,324 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import AnalisisCard from "../../components/AnalisisCard.astro";
+import MetricsBars from "../../components/MetricsBars.astro";
+import {
+  DISCIPLINES_MAP,
+  getAllGlosario,
+  getAnalisisByDiscipline,
+  getDisciplineCounts,
+  padNumber,
+} from "../../lib/tactica";
+import { DISCIPLINES, METRIC_KEYS, type Discipline, type MetricKey } from "../../lib/taxonomia";
+
+export async function getStaticPaths() {
+  return DISCIPLINES.map((disciplina) => ({
+    params: { disciplina },
+  }));
+}
+
+const disciplina = Astro.params.disciplina as Discipline;
+const meta = DISCIPLINES_MAP[disciplina];
+
+const [entries, allGlosario, disciplineCounts] = await Promise.all([
+  getAnalisisByDiscipline(disciplina),
+  getAllGlosario(),
+  getDisciplineCounts(),
+]);
+
+const glossaryTerms = allGlosario.filter((term) => term.data.disciplines.includes(disciplina));
+const otherDisciplines = DISCIPLINES.filter((slug) => slug !== disciplina).map((slug) => ({
+  meta: DISCIPLINES_MAP[slug],
+  count: disciplineCounts[slug],
+}));
+
+// Promedio real de las 4 métricas tácticas para esta disciplina
+const avgMetrics = Object.fromEntries(
+  METRIC_KEYS.map((key) => {
+    if (entries.length === 0) return [key, 0];
+    const sum = entries.reduce((acc, entry) => acc + entry.data.metrics[key], 0);
+    return [key, Math.round(sum / entries.length)];
+  }),
+) as Record<MetricKey, number>;
+
+const glowClass = {
+  crimson: "from-crimson/15",
+  gold: "from-gold/15",
+  ink: "from-ink/10",
+}[meta.accentKey];
+---
+
+<BaseLayout
+  title={`${meta.name} · Análisis Tácticos`}
+  description={`${meta.description} Explora los estudios tácticos de ${meta.name} en Ring Táctico.`}
+>
+  <!-- Hero temático de disciplina -->
+  <section class="relative overflow-hidden border-b border-border-subtle bg-tactical-grid">
+    <div
+      class:list={[
+        "pointer-events-none absolute -top-48 -right-48 size-128 rounded-full bg-radial to-transparent to-70%",
+        glowClass,
+      ]}
+      aria-hidden="true"
+    >
+    </div>
+    <div
+      class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-canvas to-transparent"
+      aria-hidden="true"
+    >
+    </div>
+
+    <div class="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+      <!-- Breadcrumb -->
+      <nav aria-label="Ruta de navegación" class="mb-6">
+        <ol class="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-widest text-ink-muted">
+          <li>
+            <a href="/" class="transition-colors hover:text-ink">Inicio</a>
+          </li>
+          <li aria-hidden="true" class="text-border-subtle">/</li>
+          <li>
+            <a href="/archivo" class="transition-colors hover:text-ink">Archivo</a>
+          </li>
+          <li aria-hidden="true" class="text-border-subtle">/</li>
+          <li class={meta.accent.text}>{meta.shortName}</li>
+        </ol>
+      </nav>
+
+      <div class="grid gap-8 lg:grid-cols-12 lg:items-start">
+        <div class="min-w-0 lg:col-span-7">
+          <span
+            class:list={[
+              "inline-flex items-center rounded-md border px-2.5 py-1 font-mono text-xs font-semibold uppercase tracking-widest",
+              meta.accent.text,
+              meta.accent.border,
+              meta.accent.bg,
+            ]}
+          >
+            Disciplina · {meta.shortName}
+          </span>
+
+          <h1 class="mt-4 font-display text-4xl font-extrabold uppercase leading-none tracking-tight sm:text-6xl lg:text-7xl">
+            {meta.name}
+          </h1>
+
+          <p class="mt-4 max-w-2xl text-base leading-relaxed text-ink-muted sm:text-lg">
+            {meta.description}
+          </p>
+
+          <!-- Pilares tácticos -->
+          <div class="mt-6">
+            <p class="font-mono text-xs uppercase tracking-widest text-ink-muted">Enfoque táctico</p>
+            <ul class="mt-3 flex flex-wrap gap-2">
+              {
+                meta.tacticalFocus.map((focus) => (
+                  <li
+                    class:list={[
+                      "rounded-md border px-3 py-1.5 font-mono text-xs uppercase tracking-wider",
+                      meta.accent.border,
+                      meta.accent.bg,
+                      meta.accent.text,
+                    ]}
+                  >
+                    {focus}
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
+        </div>
+
+        <!-- Panel de estadísticas y promedio real de métricas -->
+        <div class="min-w-0 rounded-2xl border border-border-subtle bg-surface/90 p-6 backdrop-blur-sm lg:col-span-5">
+          <div class="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-4">
+            <div>
+              <p class="font-mono text-xs uppercase tracking-widest text-ink-muted">Promedio de disciplina</p>
+              <h2 class="mt-1 font-display text-2xl font-bold uppercase tracking-wide text-ink">
+                Métricas tácticas
+              </h2>
+            </div>
+            <div class="text-right">
+              <span class:list={["font-display text-4xl font-extrabold tabular-nums leading-none", meta.accent.text]}>
+                {padNumber(entries.length)}
+              </span>
+              <p class="mt-1 font-mono text-xs uppercase tracking-widest text-ink-muted">
+                {entries.length === 1 ? "Estudio" : "Estudios"}
+              </p>
+            </div>
+          </div>
+
+          <div class="mt-5">
+            <MetricsBars metrics={avgMetrics} />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Grilla de análisis de la disciplina -->
+  <section class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8" aria-label={`Análisis de ${meta.name}`}>
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class:list={["font-mono text-xs uppercase tracking-widest", meta.accent.text]}>
+          Estudios publicados
+        </p>
+        <h2 class="mt-1 font-display text-3xl font-extrabold uppercase tracking-tight sm:text-4xl">
+          Análisis de {meta.name}
+        </h2>
+      </div>
+      <a
+        href={`/archivo?disciplina=${disciplina}`}
+        class="inline-flex items-center gap-2 rounded-md border border-border-subtle bg-surface px-4 py-2 font-mono text-xs font-semibold uppercase tracking-widest text-ink transition-colors hover:border-crimson hover:text-crimson"
+      >
+        Filtrar en Archivo →
+      </a>
+    </div>
+
+    {
+      entries.length > 0 ? (
+        <ul class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {entries.map((entry, index) => (
+            <li class="min-w-0" data-reveal data-reveal-delay={String(index * 80)}>
+              <AnalisisCard entry={entry} headingLevel="h3" />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div class="mt-8 rounded-2xl border border-dashed border-border-subtle bg-surface px-6 py-16 text-center">
+          <h3 class="font-display text-3xl font-bold uppercase">Sin estudios en {meta.name}</h3>
+          <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-muted">
+            Aún no hay análisis publicados para esta disciplina. Explora el archivo completo para revisar otros combates.
+          </p>
+          <a
+            href="/archivo"
+            class="mt-6 inline-flex items-center justify-center rounded-md bg-crimson px-5 py-3 font-display text-base font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover"
+          >
+            Ir al Archivo Táctico
+          </a>
+        </div>
+      )
+    }
+  </section>
+
+  <!-- Glosario clave de la disciplina -->
+  {
+    glossaryTerms.length > 0 && (
+      <section class="border-t border-border-subtle bg-surface/40">
+        <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p class="font-mono text-xs uppercase tracking-widest text-gold">Vocabulario técnico</p>
+              <h2 class="mt-1 font-display text-3xl font-extrabold uppercase tracking-tight sm:text-4xl">
+                Conceptos clave en {meta.name}
+              </h2>
+            </div>
+            <a
+              href="/glosario"
+              class="font-mono text-xs font-semibold uppercase tracking-widest text-ink-muted transition-colors hover:text-crimson"
+            >
+              Abrir glosario completo →
+            </a>
+          </div>
+
+          <ul class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {glossaryTerms.map((term, index) => (
+              <li class="min-w-0" data-reveal data-reveal-delay={String((index % 3) * 70)}>
+                <a
+                  href={`/glosario#${term.id}`}
+                  class="group flex h-full flex-col rounded-xl border border-border-subtle bg-surface p-6 transition-colors hover:border-crimson/60 hover:bg-surface-elevated"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-xs uppercase tracking-widest text-gold">
+                      {term.data.category}
+                    </span>
+                    <span class="rounded border border-border-subtle bg-canvas px-2 py-0.5 font-mono text-xs text-ink-muted">
+                      {term.data.difficulty}
+                    </span>
+                  </div>
+                  <h3 class="mt-2 font-display text-2xl font-bold leading-tight text-ink transition-colors group-hover:text-crimson">
+                    {term.data.term}
+                  </h3>
+                  <p class="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-muted">
+                    {term.data.summary}
+                  </p>
+                  <span class="mt-auto pt-4 font-mono text-xs uppercase tracking-widest text-ink-muted group-hover:text-crimson">
+                    Ver definición →
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    )
+  }
+
+  <!-- Explorar otras disciplinas -->
+  <section class="border-t border-border-subtle">
+    <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="font-mono text-xs uppercase tracking-widest text-crimson">Seguir explorando</p>
+          <h2 class="mt-1 font-display text-3xl font-extrabold uppercase tracking-tight sm:text-4xl">
+            Explorar otras disciplinas
+          </h2>
+        </div>
+        <a
+          href={`/archivo?disciplina=${disciplina}`}
+          class="inline-flex items-center justify-center gap-2 rounded-md bg-crimson px-5 py-3 font-display text-base font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover"
+        >
+          Ver {meta.shortName} en el catálogo
+          <span aria-hidden="true">→</span>
+        </a>
+      </div>
+
+      <ul class="mt-8 grid gap-6 md:grid-cols-2">
+        {
+          otherDisciplines.map(({ meta: other, count }) => (
+            <li class="min-w-0" data-reveal>
+              <a
+                href={`/disciplina/${other.slug}`}
+                class:list={[
+                  "group flex h-full flex-col rounded-2xl border border-border-subtle bg-surface p-6 transition duration-300 ease-snap hover:bg-surface-elevated",
+                  other.accent.hoverBorder,
+                ]}
+              >
+                <div class="flex items-center justify-between gap-3">
+                  <span
+                    class:list={[
+                      "rounded-md border px-2.5 py-1 font-mono text-xs font-semibold uppercase tracking-widest",
+                      other.accent.text,
+                      other.accent.border,
+                      other.accent.bg,
+                    ]}
+                  >
+                    {other.shortName}
+                  </span>
+                  <span class="font-mono text-xs uppercase tracking-widest text-ink-muted">
+                    {padNumber(count)} {count === 1 ? "análisis" : "análisis"}
+                  </span>
+                </div>
+                <h3
+                  class:list={[
+                    "mt-4 font-display text-3xl font-extrabold uppercase tracking-tight text-ink transition-colors",
+                    other.accent.groupHoverText,
+                  ]}
+                >
+                  {other.name}
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-ink-muted">{other.description}</p>
+                <span
+                  class:list={[
+                    "mt-auto pt-5 font-mono text-xs font-semibold uppercase tracking-widest text-ink-muted transition-colors",
+                    other.accent.groupHoverText,
+                  ]}
+                >
+                  Entrar a {other.name} →
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+</BaseLayout>

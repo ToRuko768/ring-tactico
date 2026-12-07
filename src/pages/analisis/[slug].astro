@@ -1,0 +1,390 @@
+---
+import { render } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import AnalisisCard from "../../components/AnalisisCard.astro";
+import TacticalDiagram from "../../components/TacticalDiagram.astro";
+import MetricsBars from "../../components/MetricsBars.astro";
+import {
+  DISCIPLINES_MAP,
+  formatDate,
+  getAllAnalisis,
+  getGlossaryTermsForAnalisis,
+  getRelatedAnalisis,
+  padNumber,
+  type AnalisisEntry,
+} from "../../lib/tactica";
+
+export async function getStaticPaths() {
+  const entries = await getAllAnalisis();
+  return entries.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+interface Props {
+  entry: AnalisisEntry;
+}
+
+const { entry } = Astro.props;
+const {
+  title,
+  subtitle,
+  discipline,
+  fighters,
+  division,
+  event,
+  publishedAt,
+  readingTime,
+  difficulty,
+  tacticalStyle,
+  tags,
+  metrics,
+  diagramType,
+  keyTakeaway,
+} = entry.data;
+
+const meta = DISCIPLINES_MAP[discipline];
+
+const [{ Content, headings }, glossaryTerms, relatedAnalisis] = await Promise.all([
+  render(entry),
+  getGlossaryTermsForAnalisis(entry),
+  getRelatedAnalisis(entry, 3),
+]);
+
+const tocHeadings = headings.filter((h) => h.depth === 2);
+---
+
+<BaseLayout title={title} description={subtitle}>
+  <!-- Barra de progreso de lectura fija bajo el header -->
+  <div
+    class="pointer-events-none fixed inset-x-0 top-16 z-30 h-0.5 bg-border-subtle/40 md:top-20"
+    aria-hidden="true"
+  >
+    <div id="reading-progress-bar" class="h-full w-full origin-left scale-x-0 bg-crimson transition-none"></div>
+  </div>
+
+  <div id="analisis-article">
+    <!-- Cabecera editorial -->
+    <header class="relative overflow-hidden border-b border-border-subtle bg-tactical-grid">
+      <div
+        class="pointer-events-none absolute -top-48 -right-48 size-128 rounded-full bg-radial from-crimson/15 to-transparent to-70%"
+        aria-hidden="true"
+      >
+      </div>
+      <div
+        class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-canvas to-transparent"
+        aria-hidden="true"
+      >
+      </div>
+
+      <div class="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-14 lg:px-8">
+        <!-- Breadcrumb -->
+        <nav aria-label="Ruta de navegación" class="mb-6">
+          <ol class="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-widest text-ink-muted">
+            <li>
+              <a href="/" class="transition-colors hover:text-ink">Inicio</a>
+            </li>
+            <li aria-hidden="true" class="text-border-subtle">/</li>
+            <li>
+              <a href="/archivo" class="transition-colors hover:text-ink">Archivo</a>
+            </li>
+            <li aria-hidden="true" class="text-border-subtle">/</li>
+            <li>
+              <a href={`/disciplina/${discipline}`} class:list={["transition-colors hover:underline", meta.accent.text]}>
+                {meta.name}
+              </a>
+            </li>
+          </ol>
+        </nav>
+
+        <!-- Badges de disciplina y dificultad -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a
+            href={`/disciplina/${discipline}`}
+            class:list={[
+              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-mono text-xs font-semibold uppercase tracking-widest transition-colors",
+              meta.accent.text,
+              meta.accent.border,
+              meta.accent.bg,
+              meta.accent.hoverBorder,
+            ]}
+          >
+            {meta.shortName} · {meta.name}
+          </a>
+          <span class="rounded-md border border-border-subtle bg-surface px-2.5 py-1 font-mono text-xs uppercase tracking-widest text-ink-muted">
+            {difficulty}
+          </span>
+          <span class="rounded-md border border-border-subtle bg-canvas/80 px-2.5 py-1 font-mono text-xs uppercase tracking-wider text-ink-muted">
+            Estilo · {tacticalStyle}
+          </span>
+        </div>
+
+        <!-- Enfrentamiento + Título + Bajada -->
+        <p class="mt-6 font-mono text-xs uppercase tracking-widest text-ink-muted sm:text-sm">
+          {fighters[0]}<span class:list={["mx-2 font-semibold", meta.accent.text]}>vs.</span>{fighters[1]}
+        </p>
+
+        <h1 class="mt-3 max-w-4xl text-balance font-display text-4xl font-extrabold uppercase leading-none tracking-tight text-ink sm:text-5xl lg:text-6xl">
+          {title}
+        </h1>
+
+        <p class="mt-5 max-w-3xl text-base leading-relaxed text-ink-muted sm:text-lg">
+          {subtitle}
+        </p>
+
+        <!-- Metadatos del combate -->
+        <dl class="mt-8 grid gap-4 border-t border-border-subtle pt-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="min-w-0">
+            <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">División</dt>
+            <dd class="mt-1 text-sm font-semibold text-ink">{division}</dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Evento</dt>
+            <dd class="mt-1 text-sm font-semibold text-ink">{event}</dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Publicación</dt>
+            <dd class="mt-1 font-mono text-sm text-ink">
+              <time datetime={publishedAt.toISOString()}>{formatDate(publishedAt)}</time>
+            </dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">Lectura estimada</dt>
+            <dd class="mt-1 font-mono text-sm text-ink">{readingTime} min</dd>
+          </div>
+        </dl>
+      </div>
+    </header>
+
+    <!-- Bloque táctico destacado: Diagrama + Métricas + Lección clave -->
+    <section
+      class="mx-auto max-w-7xl px-4 pt-10 sm:px-6 md:pt-14 lg:px-8"
+      aria-label="Resumen táctico y métricas"
+    >
+      <div class="grid gap-6 lg:grid-cols-12 lg:items-start">
+        <!-- Diagrama táctico completo -->
+        <div
+          class="min-w-0 overflow-hidden rounded-2xl border border-border-subtle bg-surface lg:col-span-7"
+          data-reveal
+        >
+          <TacticalDiagram type={diagramType} accent={meta.accentKey} />
+        </div>
+
+        <!-- Métricas + Lección clave -->
+        <div class="flex min-w-0 flex-col gap-6 lg:col-span-5" data-reveal data-reveal-delay="100">
+          <div class="rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6">
+            <div class="mb-5 flex items-center justify-between gap-2 border-b border-border-subtle pb-3">
+              <h2 class="font-display text-xl font-bold uppercase tracking-wide text-ink">
+                Perfil de métricas
+              </h2>
+              <span class="font-mono text-xs uppercase tracking-widest text-ink-muted">Escala 0–100</span>
+            </div>
+            <MetricsBars metrics={metrics} />
+          </div>
+
+          <div class="rounded-2xl border border-gold/40 bg-surface p-5 sm:p-6">
+            <p class="font-mono text-xs font-semibold uppercase tracking-widest text-gold">
+              Lección clave
+            </p>
+            <p class="mt-2.5 text-sm leading-relaxed text-ink sm:text-base">
+              {keyTakeaway}
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cuerpo del análisis + Sidebar sticky -->
+    <section class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+      <div class="grid grid-cols-1 gap-10 lg:grid lg:grid-cols-12 lg:gap-12 items-start">
+        <!-- Artículo Markdown -->
+        <article class="min-w-0 lg:col-span-8">
+          {
+            tocHeadings.length > 0 && (
+              <nav
+                aria-label="En este análisis"
+                class="mb-10 rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6"
+              >
+                <p class="font-mono text-xs font-semibold uppercase tracking-widest text-gold">
+                  En este análisis
+                </p>
+                <ol class="mt-3 grid gap-2 sm:grid-cols-2">
+                  {tocHeadings.map((heading, index) => (
+                    <li class="min-w-0">
+                      <a
+                        href={`#${heading.slug}`}
+                        class="group flex items-baseline gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-sm text-ink-muted transition-colors hover:border-border-subtle hover:bg-canvas hover:text-ink"
+                      >
+                        <span class="font-mono text-xs font-semibold text-crimson">
+                          {padNumber(index + 1)}
+                        </span>
+                        <span class="truncate font-medium">{heading.text}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )
+          }
+
+          <div class="prose-tactica max-w-prose text-base leading-relaxed sm:text-lg">
+            <Content />
+          </div>
+        </article>
+
+        <!-- Columna lateral sticky -->
+        <aside
+          class="flex min-w-0 flex-col gap-6 lg:col-span-4 lg:sticky lg:top-24"
+          aria-label="Recursos del estudio"
+        >
+          <!-- Conceptos del glosario aplicados -->
+          {
+            glossaryTerms.length > 0 && (
+              <div class="rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6">
+                <p class="font-mono text-xs uppercase tracking-widest text-crimson">Interconexión táctica</p>
+                <h2 class="mt-1 font-display text-2xl font-bold uppercase tracking-tight text-ink">
+                  Conceptos aplicados
+                </h2>
+                <ul class="mt-4 flex flex-col gap-3">
+                  {glossaryTerms.map((term) => (
+                    <li class="min-w-0">
+                      <a
+                        href={`/glosario#${term.id}`}
+                        class="group block rounded-xl border border-border-subtle bg-canvas p-4 transition-colors hover:border-crimson/60 hover:bg-surface-elevated"
+                      >
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="font-mono text-xs uppercase tracking-wider text-gold">
+                            {term.data.category}
+                          </span>
+                          <span
+                            class="shrink-0 text-sm text-ink-muted transition-transform duration-300 ease-snap group-hover:translate-x-1 group-hover:text-crimson"
+                            aria-hidden="true"
+                          >
+                            →
+                          </span>
+                        </div>
+                        <p class="mt-1 font-display text-lg font-bold leading-snug text-ink group-hover:text-crimson">
+                          {term.data.term}
+                        </p>
+                        <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-muted">
+                          {term.data.summary}
+                        </p>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          }
+
+          <!-- Etiquetas tácticas -->
+          {
+            tags.length > 0 && (
+              <div class="rounded-2xl border border-border-subtle bg-surface p-5 sm:p-6">
+                <h2 class="font-mono text-xs uppercase tracking-widest text-ink-muted">Etiquetas tácticas</h2>
+                <ul class="mt-3 flex flex-wrap gap-2">
+                  {tags.map((tag) => (
+                    <li class="max-w-full">
+                      <a
+                        href={`/archivo?q=${encodeURIComponent(tag)}`}
+                        class="inline-flex max-w-full items-center rounded-md border border-border-subtle bg-canvas px-2.5 py-1.5 font-mono text-xs text-ink-muted transition-colors hover:border-crimson hover:text-ink"
+                      >
+                        #{tag}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          }
+
+          <!-- Volver al archivo -->
+          <a
+            href="/archivo"
+            class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border-subtle bg-surface px-4 py-3.5 font-display text-base font-bold uppercase tracking-wider text-ink transition-colors hover:border-crimson hover:bg-surface-elevated"
+          >
+            <span aria-hidden="true">←</span>
+            Volver al Archivo Táctico
+          </a>
+        </aside>
+      </div>
+    </section>
+  </div>
+
+  <!-- Análisis relacionados -->
+  {
+    relatedAnalisis.length > 0 && (
+      <section class="border-t border-border-subtle bg-surface/40">
+        <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p class="font-mono text-xs uppercase tracking-widest text-crimson">Continuar estudiando</p>
+              <h2 class="mt-1 font-display text-3xl font-extrabold uppercase tracking-tight sm:text-4xl">
+                Análisis relacionados
+              </h2>
+            </div>
+            <a
+              href="/archivo"
+              class="font-mono text-xs font-semibold uppercase tracking-widest text-ink-muted transition-colors hover:text-crimson"
+            >
+              Ver todo el archivo →
+            </a>
+          </div>
+
+          <ul class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {relatedAnalisis.map((related, index) => (
+              <li class="min-w-0" data-reveal data-reveal-delay={String(index * 90)}>
+                <AnalisisCard entry={related} headingLevel="h3" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    )
+  }
+</BaseLayout>
+
+<script>
+  let progressController: AbortController | undefined;
+
+  function cleanupProgress() {
+    progressController?.abort();
+    progressController = undefined;
+  }
+
+  function initReadingProgress() {
+    cleanupProgress();
+
+    const bar = document.getElementById("reading-progress-bar");
+    const article = document.getElementById("analisis-article");
+    if (!bar || !article) return;
+
+    progressController = new AbortController();
+    const { signal } = progressController;
+
+    let ticking = false;
+
+    const updateProgress = () => {
+      ticking = false;
+      const rect = article.getBoundingClientRect();
+      const articleTop = window.scrollY + rect.top;
+      const scrollable = Math.max(1, article.offsetHeight - window.innerHeight);
+      const progress = Math.min(1, Math.max(0, (window.scrollY - articleTop) / scrollable));
+      bar.style.transform = `scaleX(${progress})`;
+    };
+
+    const onScrollOrResize = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(updateProgress);
+    };
+
+    window.addEventListener("scroll", onScrollOrResize, { passive: true, signal });
+    window.addEventListener("resize", onScrollOrResize, { passive: true, signal });
+    updateProgress();
+  }
+
+  document.addEventListener("astro:page-load", initReadingProgress);
+  document.addEventListener("astro:before-swap", cleanupProgress);
+</script>

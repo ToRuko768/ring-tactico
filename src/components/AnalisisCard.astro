@@ -49,8 +49,7 @@ const visibleTags = tags.slice(0, 2);
 
     <div class="flex flex-1 flex-col p-5">
       <p class="font-mono text-xs uppercase tracking-widest text-ink-muted">
-        {fighters[0]} <span class={meta.accent.text}>vs.</span>
-        {fighters[1]}
+        {fighters[0]}<span class:list={["mx-1.5 font-semibold", meta.accent.text]}>vs.</span>{fighters[1]}
       </p>
       <Heading class="mt-2 text-balance font-display text-2xl font-bold leading-tight text-ink">
         {title}
