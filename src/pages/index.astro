@@ -18,9 +18,9 @@ const [{ totalAnalisis, totalDisciplinas, totalConceptos }, featured, discipline
   await Promise.all([getTacticalStats(), getFeaturedAnalisis(), getDisciplineCounts(), getGlossaryUsage()]);
 
 const stats = [
-  { value: padNumber(totalDisciplinas), label: "Disciplinas" },
-  { value: padNumber(totalAnalisis), label: "Análisis tácticos" },
-  { value: padNumber(totalConceptos), label: "Conceptos tácticos" },
+  { raw: totalDisciplinas, value: padNumber(totalDisciplinas), label: "Disciplinas" },
+  { raw: totalAnalisis, value: padNumber(totalAnalisis), label: "Análisis tácticos" },
+  { raw: totalConceptos, value: padNumber(totalConceptos), label: "Conceptos tácticos" },
 ];
 
 const spotlight = featured[0];
@@ -32,6 +32,7 @@ const keyConcepts = glossaryUsage.slice(0, 4);
 <BaseLayout title="Ring Táctico — Análisis de Combate" description="Análisis táctico editorial de boxeo, MMA y kickboxing.">
   <!-- ============================== HERO ============================== -->
   <section class="relative overflow-hidden border-b border-border-subtle bg-tactical-grid">
+    <div class="hero-atmosphere pointer-events-none absolute inset-0" aria-hidden="true"></div>
     <div
       class="pointer-events-none absolute -top-56 -right-56 size-160 rounded-full bg-radial from-crimson/20 to-transparent to-70%"
       aria-hidden="true"
@@ -80,10 +81,15 @@ const keyConcepts = glossaryUsage.slice(0, 4);
 
         <dl class="mt-14 grid max-w-lg grid-cols-3 items-start gap-4 border-t border-border-subtle pt-8">
           {
-            stats.map(({ value, label }) => (
+            stats.map(({ raw, value, label }) => (
               <div class="flex flex-col-reverse">
                 <dt class="font-mono text-xs uppercase tracking-widest text-ink-muted">{label}</dt>
-                <dd class="mb-1 font-display text-4xl font-extrabold tabular-nums text-gold md:text-5xl">{value}</dd>
+                <dd
+                  data-counter-target={String(raw)}
+                  class="mb-1 font-display text-4xl font-extrabold tabular-nums text-gold md:text-5xl"
+                >
+                  {value}
+                </dd>
               </div>
             ))
           }
@@ -180,9 +186,9 @@ const keyConcepts = glossaryUsage.slice(0, 4);
 
     {
       featured.length > 0 ? (
-        <ul class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {featured.map((entry, i) => (
-            <li data-reveal data-reveal-delay={String(i * 120)}>
+        <ul class="stagger-grid mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {featured.map((entry) => (
+            <li data-reveal>
               <AnalisisCard entry={entry} />
             </li>
           ))}
@@ -203,10 +209,10 @@ const keyConcepts = glossaryUsage.slice(0, 4);
         <h2 id="disciplines-title" class="mt-2 font-display text-4xl font-extrabold uppercase md:text-5xl">Explorar por disciplina</h2>
       </div>
 
-      <ul class="mt-10 grid gap-6 md:grid-cols-3">
+      <ul class="stagger-grid mt-10 grid gap-6 md:grid-cols-3">
         {
-          disciplines.map((d, i) => (
-            <li data-reveal data-reveal-delay={String(i * 120)}>
+          disciplines.map((d) => (
+            <li data-reveal>
               <a
                 href={`/disciplina/${d.slug}`}
                 class:list={[
@@ -265,9 +271,9 @@ const keyConcepts = glossaryUsage.slice(0, 4);
 
     {
       keyConcepts.length > 0 ? (
-        <ul class="mt-10 grid gap-px overflow-hidden rounded-xl border border-border-subtle bg-border-subtle sm:grid-cols-2 lg:grid-cols-4">
+        <ul class="stagger-grid mt-10 grid gap-px overflow-hidden rounded-xl border border-border-subtle bg-border-subtle sm:grid-cols-2 lg:grid-cols-4">
           {keyConcepts.map(({ entry, count }, i) => (
-            <li class="bg-canvas" data-reveal data-reveal-delay={String(i * 100)}>
+            <li class="bg-canvas" data-reveal>
               <a href={`/glosario#${entry.id}`} class="group flex h-full flex-col p-6 transition-colors hover:bg-surface">
                 <span class="font-mono text-xs uppercase tracking-widest text-ink-muted">
                   {padNumber(i + 1)} · {entry.data.category}
@@ -291,3 +297,64 @@ const keyConcepts = glossaryUsage.slice(0, 4);
     }
   </section>
 </BaseLayout>
+
+<script>
+  let counterRafIds: number[] = [];
+  let counterTimers: number[] = [];
+
+  function cleanupHeroCounters() {
+    for (const id of counterRafIds) window.cancelAnimationFrame(id);
+    for (const id of counterTimers) window.clearTimeout(id);
+    counterRafIds = [];
+    counterTimers = [];
+  }
+
+  function initHeroCounters() {
+    cleanupHeroCounters();
+
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-counter-target]"));
+    if (nodes.length === 0) return;
+
+    const pad2 = (n: number) => String(Math.max(0, Math.round(n))).padStart(2, "0");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (reduceMotion) {
+      for (const el of nodes) {
+        const target = Number.parseInt(el.dataset.counterTarget ?? "0", 10);
+        el.textContent = pad2(Number.isFinite(target) ? target : 0);
+      }
+      return;
+    }
+
+    nodes.forEach((el, idx) => {
+      const target = Number.parseInt(el.dataset.counterTarget ?? "0", 10);
+      if (!Number.isFinite(target) || target <= 0) return;
+
+      el.textContent = "00";
+      const duration = 680;
+      const delay = idx * 100;
+
+      const timerId = window.setTimeout(() => {
+        const start = performance.now();
+        const tick = (now: number) => {
+          const t = Math.min(1, (now - start) / duration);
+          const eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = pad2(target * eased);
+          if (t < 1) {
+            const rafId = window.requestAnimationFrame(tick);
+            counterRafIds.push(rafId);
+          } else {
+            el.textContent = pad2(target);
+          }
+        };
+        const rafId = window.requestAnimationFrame(tick);
+        counterRafIds.push(rafId);
+      }, delay);
+
+      counterTimers.push(timerId);
+    });
+  }
+
+  document.addEventListener("astro:page-load", initHeroCounters);
+  document.addEventListener("astro:before-swap", cleanupHeroCounters);
+</script>

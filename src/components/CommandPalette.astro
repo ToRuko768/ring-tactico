@@ -1,0 +1,697 @@
+---
+import { DISCIPLINES_MAP, getAllAnalisis, getAllGlosario } from "../lib/tactica";
+import { DISCIPLINES } from "../lib/taxonomia";
+
+const [analisis, glosario] = await Promise.all([getAllAnalisis(), getAllGlosario()]);
+
+const normalizeText = (value: string): string =>
+  value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+type GroupKey = "analisis" | "glosario" | "disciplinas" | "acciones";
+type AccentKey = "crimson" | "gold" | "ice";
+
+interface PaletteItem {
+  id: string;
+  group: GroupKey;
+  title: string;
+  subtitle: string;
+  badge: string;
+  accent: AccentKey;
+  href?: string;
+  action?: "random";
+  searchText: string;
+}
+
+const analisisItems: PaletteItem[] = analisis.map((entry) => {
+  const meta = DISCIPLINES_MAP[entry.data.discipline];
+  const matchup = `${entry.data.fighters[0]} vs. ${entry.data.fighters[1]}`;
+  return {
+    id: `analisis-${entry.id}`,
+    group: "analisis",
+    title: entry.data.title,
+    subtitle: `${matchup} · ${entry.data.tacticalStyle}`,
+    badge: meta.shortName,
+    accent: meta.accentKey,
+    href: `/analisis/${entry.id}`,
+    searchText: normalizeText(
+      [
+        entry.data.title,
+        entry.data.subtitle,
+        matchup,
+        meta.name,
+        meta.shortName,
+        entry.data.division,
+        entry.data.tacticalStyle,
+        entry.data.difficulty,
+        ...entry.data.tags,
+      ].join(" "),
+    ),
+  };
+});
+
+const glosarioItems: PaletteItem[] = glosario.map((entry) => ({
+  id: `glosario-${entry.id}`,
+  group: "glosario",
+  title: entry.data.term,
+  subtitle: entry.data.summary,
+  badge: entry.data.category,
+  accent: "gold",
+  href: `/glosario#${entry.id}`,
+  searchText: normalizeText(
+    [entry.data.term, entry.data.category, entry.data.summary, ...entry.data.disciplines].join(" "),
+  ),
+}));
+
+const disciplinaItems: PaletteItem[] = DISCIPLINES.map((slug) => {
+  const meta = DISCIPLINES_MAP[slug];
+  return {
+    id: `disciplina-${slug}`,
+    group: "disciplinas",
+    title: meta.name,
+    subtitle: meta.tacticalFocus.join(" · "),
+    badge: meta.shortName,
+    accent: meta.accentKey,
+    href: `/disciplina/${slug}`,
+    searchText: normalizeText([meta.name, meta.shortName, meta.description, ...meta.tacticalFocus].join(" ")),
+  };
+});
+
+const accionItems: PaletteItem[] = [
+  {
+    id: "accion-comparar",
+    group: "acciones",
+    title: "Abrir Comparador Táctico",
+    subtitle: "Superpone dos perfiles en un radar doble y analiza diferenciales.",
+    badge: "Herramienta",
+    accent: "ice",
+    href: "/comparar",
+    searchText: normalizeText("abrir comparador tactico comparar radar doble enfrentar duelos estilos"),
+  },
+  {
+    id: "accion-aleatorio",
+    group: "acciones",
+    title: "Combate Aleatorio",
+    subtitle: "Salta directamente a un análisis táctico sin repetir en esta sesión.",
+    badge: "Descubrir",
+    accent: "gold",
+    action: "random",
+    searchText: normalizeText("combate aleatorio random pelea azar descubrir sorpresa"),
+  },
+];
+
+const palettePayload = JSON.stringify({
+  items: [...analisisItems, ...glosarioItems, ...disciplinaItems, ...accionItems],
+  slugs: analisis.map((e) => e.id),
+}).replace(/</g, "\\u003c");
+---
+
+<div
+  id="command-palette"
+  class="fixed inset-0 z-50 flex items-start justify-center p-4 pt-12 sm:p-6 sm:pt-20"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Buscador global táctico"
+  hidden
+>
+  <!-- Fondo oscurecido -->
+  <div
+    id="command-palette-backdrop"
+    class="fixed inset-0 bg-canvas/80 backdrop-blur-sm"
+    aria-hidden="true"
+  >
+  </div>
+
+  <!-- Contenedor principal -->
+  <div
+    class="relative z-10 flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-2xl shadow-black/70"
+  >
+    <!-- Barra de búsqueda -->
+    <div class="flex items-center gap-3 border-b border-border-subtle px-4 py-3.5">
+      <svg class="size-5 shrink-0 text-crimson" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"></circle>
+        <path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+      </svg>
+
+      <input
+        id="command-palette-input"
+        type="search"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Buscar análisis, conceptos del glosario, disciplinas o acciones…"
+        aria-label="Buscar en Ring Táctico"
+        aria-controls="command-palette-results"
+        aria-autocomplete="list"
+        class="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none sm:text-base"
+      />
+
+      <button
+        id="command-palette-clear"
+        type="button"
+        hidden
+        aria-label="Limpiar búsqueda"
+        class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-elevated hover:text-ink"
+      >
+        <svg class="size-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+        </svg>
+      </button>
+
+      <button
+        id="command-palette-close"
+        type="button"
+        aria-label="Cerrar buscador"
+        class="inline-flex shrink-0 cursor-pointer items-center rounded-md border border-border-subtle bg-canvas px-2 py-1 font-mono text-xs text-ink-muted transition-colors hover:border-crimson hover:text-ink"
+      >
+        Esc
+      </button>
+    </div>
+
+    <!-- Estado accesible de resultados -->
+    <div class="flex items-center justify-between border-b border-border-subtle/70 bg-canvas/50 px-4 py-2 font-mono text-xs text-ink-muted">
+      <span id="command-palette-count" aria-live="polite"></span>
+      <span class="hidden sm:inline">Búsqueda sin tildes</span>
+    </div>
+
+    <!-- Lista de resultados agrupados -->
+    <div
+      id="command-palette-results"
+      role="listbox"
+      aria-label="Resultados de búsqueda"
+      class="command-palette-list overflow-y-auto p-2"
+    >
+    </div>
+
+    <!-- Estado vacío -->
+    <div id="command-palette-empty" class="px-6 py-10 text-center" hidden>
+      <p class="font-display text-2xl font-bold uppercase text-ink">Sin coincidencias tácticas</p>
+      <p id="command-palette-empty-msg" class="mt-2 text-sm text-ink-muted">
+        No encontramos resultados para tu consulta.
+      </p>
+      <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <button
+          id="command-palette-reset"
+          type="button"
+          class="cursor-pointer rounded-lg border border-border-subtle bg-canvas px-4 py-2 font-mono text-xs font-semibold uppercase tracking-widest text-ink transition-colors hover:border-crimson hover:text-crimson"
+        >
+          Limpiar consulta
+        </button>
+        <a
+          href="/archivo"
+          data-palette-link
+          class="rounded-lg bg-crimson px-4 py-2 font-mono text-xs font-semibold uppercase tracking-widest text-ink transition-colors hover:bg-crimson-hover"
+        >
+          Ver Archivo Táctico
+        </a>
+      </div>
+    </div>
+
+    <!-- Pie de atajos de teclado -->
+    <div class="hidden items-center justify-between border-t border-border-subtle bg-canvas/70 px-4 py-2.5 font-mono text-xs text-ink-muted sm:flex">
+      <div class="flex items-center gap-4">
+        <span class="inline-flex items-center gap-1.5">
+          <kbd class="rounded border border-border-subtle bg-surface px-1.5 py-0.5 text-ink">↑↓</kbd>
+          Navegar
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <kbd class="rounded border border-border-subtle bg-surface px-1.5 py-0.5 text-ink">↵</kbd>
+          Abrir
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <kbd class="rounded border border-border-subtle bg-surface px-1.5 py-0.5 text-ink">Esc</kbd>
+          Cerrar
+        </span>
+      </div>
+      <span>Ring Táctico · Índice rápido</span>
+    </div>
+  </div>
+</div>
+
+<script id="command-palette-data" type="application/json" set:html={palettePayload}></script>
+
+<script>
+  import { navigate } from "astro:transitions/client";
+
+  type GroupKey = "analisis" | "glosario" | "disciplinas" | "acciones";
+  type AccentKey = "crimson" | "gold" | "ice";
+
+  interface PaletteItem {
+    id: string;
+    group: GroupKey;
+    title: string;
+    subtitle: string;
+    badge: string;
+    accent: AccentKey;
+    href?: string;
+    action?: "random";
+    searchText: string;
+  }
+
+  interface PalettePayload {
+    items: PaletteItem[];
+    slugs: string[];
+  }
+
+  const STORAGE_KEY = "rt:visited-fights";
+  const GROUP_ORDER: { key: GroupKey; label: string }[] = [
+    { key: "analisis", label: "Análisis" },
+    { key: "glosario", label: "Glosario" },
+    { key: "disciplinas", label: "Disciplinas" },
+    { key: "acciones", label: "Acciones" },
+  ];
+
+  const BADGE_CLASSES: Record<AccentKey, string> = {
+    crimson: "border-crimson/40 bg-crimson/10 text-crimson",
+    gold: "border-gold/40 bg-gold/10 text-gold",
+    ice: "border-ice/40 bg-ice/10 text-ice",
+  };
+
+  let paletteController: AbortController | undefined;
+
+  const normalizeQuery = (value: string): string =>
+    value
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+
+  const setBodyScrollLock = (lock: boolean) => {
+    document.documentElement.classList.toggle("overflow-hidden", lock);
+    document.body.classList.toggle("overflow-hidden", lock);
+  };
+
+  const isTypingElement = (target: EventTarget | null): boolean => {
+    if (!(target instanceof HTMLElement)) return false;
+    const tag = target.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+  };
+
+  function goToUrl(targetUrl: string) {
+    try {
+      navigate(targetUrl);
+    } catch {
+      window.location.href = targetUrl;
+    }
+  }
+
+  function triggerRandomFight(slugs: string[]) {
+    if (slugs.length === 0) return;
+
+    const cleanPath = window.location.pathname.replace(/\/+$/, "");
+    const match = cleanPath.match(/^\/analisis\/([^/]+)$/);
+    const current = match ? decodeURIComponent(match[1]) : null;
+
+    let visited: string[] = [];
+    try {
+      const raw = window.sessionStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) visited = parsed.filter((v): v is string => typeof v === "string");
+      }
+    } catch {
+      visited = [];
+    }
+
+    visited = visited.filter((s) => slugs.includes(s));
+    if (current && !visited.includes(current)) visited.push(current);
+
+    let pool = slugs.filter((s) => s !== current && !visited.includes(s));
+    if (pool.length === 0) {
+      visited = current ? [current] : [];
+      pool = slugs.filter((s) => s !== current);
+    }
+    if (pool.length === 0) pool = slugs;
+
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    if (!chosen) return;
+
+    if (!visited.includes(chosen)) visited.push(chosen);
+    try {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(visited));
+    } catch {
+      // Ignora fallos de almacenamiento en navegación privada.
+    }
+
+    goToUrl(`/analisis/${chosen}`);
+  }
+
+  function cleanupCommandPalette() {
+    paletteController?.abort();
+    paletteController = undefined;
+
+    const modal = document.getElementById("command-palette");
+    if (modal && !modal.hidden) {
+      modal.hidden = true;
+    }
+    setBodyScrollLock(false);
+  }
+
+  function initCommandPalette() {
+    cleanupCommandPalette();
+
+    const modal = document.getElementById("command-palette");
+    const backdrop = document.getElementById("command-palette-backdrop");
+    const input = document.getElementById("command-palette-input") as HTMLInputElement | null;
+    const clearBtn = document.getElementById("command-palette-clear") as HTMLButtonElement | null;
+    const closeBtn = document.getElementById("command-palette-close") as HTMLButtonElement | null;
+    const resetBtn = document.getElementById("command-palette-reset") as HTMLButtonElement | null;
+    const resultsEl = document.getElementById("command-palette-results");
+    const emptyEl = document.getElementById("command-palette-empty");
+    const emptyMsgEl = document.getElementById("command-palette-empty-msg");
+    const countEl = document.getElementById("command-palette-count");
+    const dataEl = document.getElementById("command-palette-data");
+
+    if (!modal || !input || !resultsEl || !emptyEl || !dataEl) return;
+
+    let payload: PalettePayload;
+    try {
+      payload = JSON.parse(dataEl.textContent ?? "{}");
+    } catch {
+      return;
+    }
+
+    const allItems = Array.isArray(payload.items) ? payload.items : [];
+    const slugs = Array.isArray(payload.slugs) ? payload.slugs : [];
+
+    paletteController = new AbortController();
+    const { signal } = paletteController;
+
+    let visibleItems: PaletteItem[] = [];
+    let activeIndex = -1;
+    let lastFocused: HTMLElement | null = null;
+
+    const updateActiveHighlight = (scrollIntoView = false) => {
+      const optionNodes = Array.from(resultsEl.querySelectorAll<HTMLButtonElement>("[data-palette-option]"));
+      optionNodes.forEach((node, idx) => {
+        const isActive = idx === activeIndex;
+        node.setAttribute("aria-selected", isActive ? "true" : "false");
+        node.classList.toggle("bg-surface-elevated", isActive);
+        node.classList.toggle("border-crimson/50", isActive);
+        node.classList.toggle("border-transparent", !isActive);
+        if (isActive) {
+          input.setAttribute("aria-activedescendant", node.id);
+          if (scrollIntoView) {
+            node.scrollIntoView({ block: "nearest" });
+          }
+        }
+      });
+
+      if (activeIndex < 0 || activeIndex >= optionNodes.length) {
+        input.removeAttribute("aria-activedescendant");
+      }
+    };
+
+    const closePalette = (restoreFocus = true) => {
+      if (modal.hidden) return;
+      modal.hidden = true;
+      setBodyScrollLock(false);
+      if (restoreFocus && lastFocused && lastFocused.isConnected) {
+        lastFocused.focus();
+      }
+      lastFocused = null;
+    };
+
+    const activateItem = (item: PaletteItem) => {
+      closePalette(false);
+      if (item.action === "random") {
+        triggerRandomFight(slugs);
+        return;
+      }
+      if (item.href) {
+        goToUrl(item.href);
+      }
+    };
+
+    const renderResults = (rawQuery: string) => {
+      const norm = normalizeQuery(rawQuery);
+      const tokens = norm.split(/\s+/).filter(Boolean);
+
+      if (clearBtn) {
+        clearBtn.hidden = rawQuery.length === 0;
+      }
+
+      const filtered =
+        tokens.length === 0
+          ? allItems
+          : allItems.filter((item) => tokens.every((token) => item.searchText.includes(token)));
+
+      resultsEl.replaceChildren();
+      visibleItems = [];
+
+      if (filtered.length === 0) {
+        resultsEl.hidden = true;
+        emptyEl.hidden = false;
+        if (emptyMsgEl) {
+          emptyMsgEl.textContent = `No encontramos coincidencias para «${rawQuery.trim()}». Prueba con otro término, peleador o disciplina.`;
+        }
+        if (countEl) countEl.textContent = "0 resultados";
+        activeIndex = -1;
+        input.removeAttribute("aria-activedescendant");
+        return;
+      }
+
+      resultsEl.hidden = false;
+      emptyEl.hidden = true;
+      if (countEl) {
+        countEl.textContent =
+          tokens.length === 0
+            ? `${filtered.length} accesos disponibles`
+            : `${filtered.length} ${filtered.length === 1 ? "resultado" : "resultados"}`;
+      }
+
+      let flatIndex = 0;
+
+      for (const group of GROUP_ORDER) {
+        const groupItems = filtered.filter((item) => item.group === group.key);
+        if (groupItems.length === 0) continue;
+
+        const section = document.createElement("div");
+        section.className = "mb-2 last:mb-0";
+
+        const heading = document.createElement("p");
+        heading.className = "px-3 pt-2 pb-1 font-mono text-xs font-semibold uppercase tracking-widest text-ink-muted";
+        heading.textContent = group.label;
+        section.append(heading);
+
+        for (const item of groupItems) {
+          const optionIndex = flatIndex;
+          flatIndex += 1;
+          visibleItems.push(item);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.id = `palette-opt-${item.id}`;
+          btn.role = "option";
+          btn.dataset.paletteOption = String(optionIndex);
+          btn.className =
+            "group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left transition-colors hover:bg-surface-elevated";
+
+          const left = document.createElement("span");
+          left.className = "min-w-0 flex-1";
+
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "block truncate text-sm font-semibold text-ink";
+          titleSpan.textContent = item.title;
+
+          const subSpan = document.createElement("span");
+          subSpan.className = "mt-0.5 block truncate text-xs text-ink-muted";
+          subSpan.textContent = item.subtitle;
+
+          left.append(titleSpan, subSpan);
+
+          const right = document.createElement("span");
+          right.className = "flex shrink-0 items-center gap-2";
+
+          const badge = document.createElement("span");
+          badge.className = `rounded border px-2 py-0.5 font-mono text-xs font-semibold uppercase tracking-wider ${BADGE_CLASSES[item.accent]}`;
+          badge.textContent = item.badge;
+
+          const arrow = document.createElement("span");
+          arrow.className = "text-xs text-ink-muted group-hover:text-ink";
+          arrow.setAttribute("aria-hidden", "true");
+          arrow.textContent = "→";
+
+          right.append(badge, arrow);
+          btn.append(left, right);
+
+          btn.addEventListener(
+            "mouseenter",
+            () => {
+              activeIndex = optionIndex;
+              updateActiveHighlight(false);
+            },
+            { signal },
+          );
+
+          btn.addEventListener(
+            "click",
+            () => {
+              activateItem(item);
+            },
+            { signal },
+          );
+
+          section.append(btn);
+        }
+
+        resultsEl.append(section);
+      }
+
+      activeIndex = visibleItems.length > 0 ? 0 : -1;
+      updateActiveHighlight(false);
+    };
+
+    const openPalette = () => {
+      // Cierra el menú móvil si estaba abierto antes de abrir el buscador global
+      const mobileMenu = document.getElementById("mobile-menu");
+      const menuToggle = document.getElementById("menu-toggle");
+      if (mobileMenu && !mobileMenu.hidden) {
+        mobileMenu.hidden = true;
+        menuToggle?.setAttribute("aria-expanded", "false");
+        menuToggle?.setAttribute("aria-label", "Abrir menú");
+      }
+
+      lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      modal.hidden = false;
+      setBodyScrollLock(true);
+      input.value = "";
+      renderResults("");
+      window.requestAnimationFrame(() => {
+        input.focus();
+      });
+    };
+
+    // Disparadores desde Header / menú móvil
+    document.querySelectorAll<HTMLElement>("[data-open-command-palette]").forEach((trigger) => {
+      trigger.addEventListener(
+        "click",
+        () => {
+          openPalette();
+        },
+        { signal },
+      );
+    });
+
+    backdrop?.addEventListener("click", () => closePalette(), { signal });
+    closeBtn?.addEventListener("click", () => closePalette(), { signal });
+
+    clearBtn?.addEventListener(
+      "click",
+      () => {
+        input.value = "";
+        renderResults("");
+        input.focus();
+      },
+      { signal },
+    );
+
+    resetBtn?.addEventListener(
+      "click",
+      () => {
+        input.value = "";
+        renderResults("");
+        input.focus();
+      },
+      { signal },
+    );
+
+    modal.querySelectorAll<HTMLElement>("[data-palette-link]").forEach((link) => {
+      link.addEventListener("click", () => closePalette(false), { signal });
+    });
+
+    input.addEventListener(
+      "input",
+      () => {
+        renderResults(input.value);
+      },
+      { signal },
+    );
+
+    // Atajos globales y navegación por teclado dentro del diálogo
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        const keyLower = event.key.toLowerCase();
+
+        // Ctrl+K / Cmd+K
+        if ((event.ctrlKey || event.metaKey) && keyLower === "k") {
+          event.preventDefault();
+          if (modal.hidden) {
+            openPalette();
+          } else {
+            closePalette();
+          }
+          return;
+        }
+
+        // `/` abre el buscador cuando no se escribe en un campo
+        if (
+          modal.hidden &&
+          event.key === "/" &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          !isTypingElement(event.target)
+        ) {
+          event.preventDefault();
+          openPalette();
+          return;
+        }
+
+        if (modal.hidden) return;
+
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closePalette();
+          return;
+        }
+
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          if (visibleItems.length === 0) return;
+          activeIndex = (activeIndex + 1) % visibleItems.length;
+          updateActiveHighlight(true);
+          return;
+        }
+
+        if (event.key === "ArrowUp") {
+          event.preventDefault();
+          if (visibleItems.length === 0) return;
+          activeIndex = activeIndex <= 0 ? visibleItems.length - 1 : activeIndex - 1;
+          updateActiveHighlight(true);
+          return;
+        }
+
+        if (event.key === "Enter" && activeIndex >= 0 && activeIndex < visibleItems.length) {
+          event.preventDefault();
+          activateItem(visibleItems[activeIndex]);
+          return;
+        }
+
+        // Trampa de foco Tab / Shift+Tab
+        if (event.key === "Tab") {
+          const focusables = Array.from(
+            modal.querySelectorAll<HTMLElement>("input:not([disabled]), button:not([disabled]), a[href]"),
+          ).filter((el) => !el.hidden && el.offsetParent !== null);
+
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      },
+      { signal },
+    );
+  }
+
+  document.addEventListener("astro:page-load", initCommandPalette);
+  document.addEventListener("astro:before-swap", cleanupCommandPalette);
+</script>

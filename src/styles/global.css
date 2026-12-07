@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@source inline("lg:grid lg:grid-cols-12 lg:col-span-8 lg:col-span-4 lg:gap-12 lg:sticky lg:top-24 items-start text-crimson border-crimson/40 bg-crimson/10 hover:border-crimson/60 group-hover:text-crimson from-crimson/15 text-gold border-gold/40 bg-gold/10 hover:border-gold/60 group-hover:text-gold from-gold/15 text-ice border-ice/40 bg-ice/10 hover:border-ice/60 group-hover:text-ice from-ice/15 aria-pressed:border-ice aria-pressed:bg-ice/15 aria-pressed:text-ice aria-pressed:border-gold aria-pressed:bg-gold/15 aria-pressed:text-gold aria-pressed:border-crimson aria-pressed:bg-crimson aria-pressed:text-ink");
+@source inline("lg:grid lg:grid-cols-12 lg:col-span-8 lg:col-span-4 lg:gap-12 lg:sticky lg:top-24 items-start text-crimson border-crimson/40 border-crimson/50 bg-crimson/10 bg-crimson/15 bg-crimson/20 hover:border-crimson/60 group-hover:text-crimson from-crimson/15 fill-crimson fill-crimson/20 stroke-crimson text-gold border-gold/35 border-gold/40 bg-gold/10 hover:border-gold/60 group-hover:text-gold from-gold/15 fill-gold stroke-gold text-ice border-ice/40 border-ice/50 bg-ice/10 bg-ice/15 bg-ice/20 hover:border-ice hover:border-ice/60 hover:bg-ice/15 group-hover:text-ice from-ice/15 fill-ice fill-ice/20 stroke-ice aria-pressed:border-ice aria-pressed:bg-ice/15 aria-pressed:text-ice aria-pressed:border-gold aria-pressed:bg-gold/15 aria-pressed:text-gold aria-pressed:border-crimson aria-pressed:bg-crimson aria-pressed:text-ink bg-surface-elevated border-border-subtle text-ink text-ink-muted overflow-hidden");
 
 /* ==========================================================================
    Ring Táctico — Design tokens (Tailwind CSS v4.3, CSS-first)
@@ -405,10 +405,90 @@
   .tactical-diagram-interactive[data-active-phase="3"] [data-phase~="3"] {
     opacity: 1;
   }
+
+  /* Resplandor ambiental táctico sutil detrás del Hero */
+  .hero-atmosphere {
+    background-image:
+      radial-gradient(
+        circle at 18% 22%,
+        color-mix(in oklab, var(--color-crimson) 12%, transparent) 0%,
+        transparent 46%
+      ),
+      radial-gradient(
+        circle at 82% 28%,
+        color-mix(in oklab, var(--color-ice) 8%, transparent) 0%,
+        transparent 42%
+      ),
+      radial-gradient(
+        circle at 52% 85%,
+        color-mix(in oklab, var(--color-gold) 7%, transparent) 0%,
+        transparent 50%
+      );
+  }
+
+  /* Contenedor con scroll acotado para resultados del Command Palette */
+  .command-palette-list {
+    max-height: min(60dvh, 26rem);
+  }
+
+  /* Scroll-spy del índice "En este análisis" */
+  .toc-link[aria-current="location"] {
+    border-color: color-mix(in oklab, var(--color-crimson) 45%, transparent);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  .toc-link[aria-current="location"] .toc-index {
+    color: var(--color-gold);
+  }
+
+  /* Botón flotante discreto "↑ Subir" */
+  .back-to-top {
+    opacity: 0;
+    pointer-events: none;
+    translate: 0 0.75rem;
+    transition:
+      opacity 220ms var(--ease-snap),
+      translate 220ms var(--ease-snap),
+      border-color 180ms ease,
+      color 180ms ease;
+  }
+
+  .back-to-top[data-visible="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    translate: 0 0;
+  }
 }
 
 /* Todo el movimiento vive aquí: solo se activa si el usuario no pidió reducirlo. */
 @media (prefers-reduced-motion: no-preference) {
+  /* Entrada escalonada sutil para grillas con tarjetas [data-reveal] */
+  .stagger-grid > [data-reveal]:nth-child(2) {
+    --reveal-delay: 80ms;
+  }
+  .stagger-grid > [data-reveal]:nth-child(3) {
+    --reveal-delay: 160ms;
+  }
+  .stagger-grid > [data-reveal]:nth-child(4) {
+    --reveal-delay: 240ms;
+  }
+  .stagger-grid > [data-reveal]:nth-child(5) {
+    --reveal-delay: 320ms;
+  }
+  .stagger-grid > [data-reveal]:nth-child(6) {
+    --reveal-delay: 400ms;
+  }
+  .stagger-grid > [data-reveal]:nth-child(7) {
+    --reveal-delay: 480ms;
+  }
+  .stagger-grid > [data-reveal]:nth-child(8) {
+    --reveal-delay: 560ms;
+  }
+  .stagger-grid > [data-reveal]:nth-child(9) {
+    --reveal-delay: 640ms;
+  }
+
   /* Scroll reveal: fade + 16px. Solo se oculta si hay JS para revelarlo. */
   @media (scripting: enabled) {
     [data-reveal] {
@@ -426,10 +506,31 @@
     }
 
     [data-reveal]:not(.is-visible) .tactical-draw,
-    [data-reveal]:not(.is-visible) .tactical-head,
-    [data-reveal]:not(.is-visible) .metric-fill {
+    [data-reveal]:not(.is-visible) .tactical-head {
       animation: none;
       opacity: 0;
+    }
+
+    /* Crecimiento horizontal de barras de métricas al entrar en viewport */
+    [data-metrics-bars] .metric-fill {
+      transform: scaleX(0);
+      transition: transform 0.85s var(--ease-snap);
+    }
+
+    [data-metrics-bars].is-animated .metric-fill {
+      transform: scaleX(1);
+    }
+
+    [data-metrics-bars] .metric-row:nth-child(2) .metric-fill {
+      transition-delay: 90ms;
+    }
+
+    [data-metrics-bars] .metric-row:nth-child(3) .metric-fill {
+      transition-delay: 180ms;
+    }
+
+    [data-metrics-bars] .metric-row:nth-child(4) .metric-fill {
+      transition-delay: 270ms;
     }
   }
 
@@ -448,22 +549,6 @@
   .tactical-head {
     animation: var(--animate-fade-in);
   }
-
-  .metric-fill {
-    animation: var(--animate-bar-fill);
-  }
-
-  .metric-row:nth-child(2) .metric-fill {
-    animation-delay: 90ms;
-  }
-
-  .metric-row:nth-child(3) .metric-fill {
-    animation-delay: 180ms;
-  }
-
-  .metric-row:nth-child(4) .metric-fill {
-    animation-delay: 270ms;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -477,10 +562,15 @@
   .tactical-draw,
   .tactical-head,
   .metric-fill,
+  .back-to-top,
   .tactical-diagram-interactive [data-phase] {
     animation: none !important;
     transition: none !important;
     translate: none;
+  }
+
+  [data-metrics-bars] .metric-fill {
+    transform: scaleX(1);
   }
 
   [data-reveal],

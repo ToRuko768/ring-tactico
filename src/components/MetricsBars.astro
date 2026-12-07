@@ -200,7 +200,11 @@ const ariaLabel = cleanFighter ? `Perfil táctico de ${cleanFighter}` : "Métric
     )
   }
 
-  <ul class:list={["grid", compact ? "grid-cols-2 gap-x-5 gap-y-3" : "gap-4"]} aria-label={ariaLabel}>
+  <ul
+    data-metrics-bars
+    class:list={["grid", compact ? "grid-cols-2 gap-x-5 gap-y-3" : "gap-4"]}
+    aria-label={ariaLabel}
+  >
     {
       rows.map(({ key, label, shortDesc, value, tier }) => {
         const isTop = value === top && value > 0;
@@ -257,3 +261,41 @@ const ariaLabel = cleanFighter ? `Perfil táctico de ${cleanFighter}` : "Métric
     }
   </ul>
 </div>
+
+<script>
+  let metricsObserver: IntersectionObserver | undefined;
+
+  function cleanupMetricsBars() {
+    metricsObserver?.disconnect();
+    metricsObserver = undefined;
+  }
+
+  function initMetricsBars() {
+    cleanupMetricsBars();
+
+    const groups = document.querySelectorAll<HTMLElement>("[data-metrics-bars]:not(.is-animated)");
+    if (groups.length === 0) return;
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      groups.forEach((group) => group.classList.add("is-animated"));
+      return;
+    }
+
+    metricsObserver = new IntersectionObserver(
+      (entries, obs) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("is-animated");
+          obs.unobserve(entry.target);
+        }
+      },
+      { rootMargin: "0px 0px -6% 0px", threshold: 0.15 },
+    );
+
+    groups.forEach((group) => metricsObserver?.observe(group));
+  }
+
+  document.addEventListener("astro:page-load", initMetricsBars);
+  document.addEventListener("astro:before-swap", cleanupMetricsBars);
+</script>

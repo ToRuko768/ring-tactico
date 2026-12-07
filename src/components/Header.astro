@@ -8,7 +8,8 @@ interface NavLink {
 
 const navLinks: NavLink[] = [
   { href: "/", label: "Inicio" },
-  { href: "/archivo", label: "Archivo Táctico" },
+  { href: "/archivo", label: "Archivo" },
+  { href: "/comparar", label: "Comparar" },
   { href: "/glosario", label: "Glosario" },
   { href: "/acerca", label: "Acerca" },
 ];
@@ -58,7 +59,7 @@ const isActive = (href: string): boolean =>
     </a>
 
     <!-- Navegación desktop -->
-    <nav class="hidden items-center gap-1 md:flex" aria-label="Navegación principal">
+    <nav class="hidden items-center gap-1 lg:flex" aria-label="Navegación principal">
       {
         navLinks.map(({ href, label }) => {
           const active = isActive(href);
@@ -67,36 +68,44 @@ const isActive = (href: string): boolean =>
               href={href}
               aria-current={active ? "page" : undefined}
               class:list={[
-                "relative rounded-md px-3 py-2 text-sm font-semibold transition-colors lg:px-4",
+                "relative whitespace-nowrap rounded-md px-3 py-2 text-sm font-semibold transition-colors xl:px-4",
                 active ? "text-ink" : "text-ink-muted hover:text-ink",
               ]}
             >
               {label}
-              {active && <span class="absolute inset-x-3 -bottom-px h-0.5 bg-crimson lg:inset-x-4" aria-hidden="true" />}
+              {active && <span class="absolute inset-x-3 -bottom-px h-0.5 bg-crimson xl:inset-x-4" aria-hidden="true" />}
             </a>
           );
         })
       }
     </nav>
 
-    <div class="flex items-center gap-2">
-      <RandomFightButton variant="header" />
-
-      <a
-        href="/archivo"
-        class="hidden items-center gap-2 rounded-md bg-crimson px-4 py-2.5 font-display text-base font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover md:inline-flex"
+    <div class="flex shrink-0 items-center gap-2">
+      <!-- Disparador de búsqueda global (Ctrl + K) -->
+      <button
+        type="button"
+        data-open-command-palette
+        aria-label="Buscar en Ring Táctico (Ctrl K)"
+        title="Buscar (Ctrl + K o /)"
+        class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-border-subtle bg-surface px-2.5 text-ink-muted transition-colors hover:border-crimson hover:text-ink sm:px-3"
       >
-        Explorar análisis
-        <svg class="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+        <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"></circle>
+          <path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
         </svg>
-      </a>
+        <span class="hidden font-mono text-xs font-semibold uppercase tracking-wider sm:inline">Buscar</span>
+        <kbd class="hidden rounded border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono text-xs text-ink-muted xl:inline-flex">
+          Ctrl K
+        </kbd>
+      </button>
+
+      <RandomFightButton variant="header" />
 
       <!-- Botón menú móvil -->
       <button
         type="button"
         id="menu-toggle"
-        class="inline-flex size-11 items-center justify-center rounded-md border border-border-subtle text-ink transition-colors hover:border-crimson md:hidden"
+        class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md border border-border-subtle text-ink transition-colors hover:border-crimson lg:hidden"
         aria-controls="mobile-menu"
         aria-expanded="false"
         aria-label="Abrir menú"
@@ -115,7 +124,7 @@ const isActive = (href: string): boolean =>
 -->
 <div
   id="mobile-menu"
-  class="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-canvas md:hidden"
+  class="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-canvas lg:hidden"
   role="dialog"
   aria-modal="true"
   aria-label="Menú de navegación"
@@ -128,7 +137,7 @@ const isActive = (href: string): boolean =>
     <button
       type="button"
       id="menu-close"
-      class="inline-flex size-11 items-center justify-center rounded-md border border-border-subtle text-ink transition-colors hover:border-crimson"
+      class="inline-flex size-10 cursor-pointer items-center justify-center rounded-md border border-border-subtle text-ink transition-colors hover:border-crimson"
       aria-label="Cerrar menú"
     >
       <svg class="size-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -137,9 +146,24 @@ const isActive = (href: string): boolean =>
     </button>
   </div>
 
-  <nav class="flex flex-1 flex-col px-4 py-8 sm:px-6" aria-label="Navegación móvil">
+  <nav class="flex flex-1 flex-col px-4 py-6 sm:px-6" aria-label="Navegación móvil">
+    <button
+      type="button"
+      data-open-command-palette
+      class="mb-6 flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3 text-left text-sm text-ink-muted transition-colors hover:border-crimson hover:text-ink"
+    >
+      <span class="inline-flex items-center gap-2.5">
+        <svg class="size-4 shrink-0 text-crimson" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"></circle>
+          <path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+        </svg>
+        Búsqueda rápida (análisis, glosario…)
+      </span>
+      <span class="font-mono text-xs uppercase tracking-widest text-ink-muted">/</span>
+    </button>
+
     <p class="font-mono text-xs uppercase tracking-widest text-ink-muted">Secciones</p>
-    <ul class="mt-4 flex flex-col">
+    <ul class="mt-3 flex flex-col">
       {
         navLinks.map(({ href, label }, i) => {
           const active = isActive(href);
@@ -150,7 +174,7 @@ const isActive = (href: string): boolean =>
                 data-menu-link
                 aria-current={active ? "page" : undefined}
                 class:list={[
-                  "flex items-baseline gap-4 py-4 font-display text-4xl font-bold uppercase transition-colors",
+                  "flex items-baseline gap-4 py-3.5 font-display text-3xl font-bold uppercase transition-colors sm:text-4xl",
                   active ? "text-ink" : "text-ink-muted hover:text-ink",
                 ]}
               >
@@ -165,8 +189,8 @@ const isActive = (href: string): boolean =>
       }
     </ul>
 
-    <p class="mt-10 font-mono text-xs uppercase tracking-widest text-ink-muted">Disciplinas</p>
-    <ul class="mt-4 grid grid-cols-3 gap-2">
+    <p class="mt-8 font-mono text-xs uppercase tracking-widest text-ink-muted">Disciplinas</p>
+    <ul class="mt-3 grid grid-cols-3 gap-2">
       {
         disciplines.map(({ href, label, hoverClass }) => (
           <li>
@@ -175,7 +199,7 @@ const isActive = (href: string): boolean =>
               data-menu-link
               aria-current={isActive(href) ? "page" : undefined}
               class:list={[
-                "flex h-full items-center justify-center rounded-md border border-border-subtle bg-surface px-2 py-4 text-center font-display text-lg font-bold uppercase tracking-wide text-ink transition-colors",
+                "flex h-full items-center justify-center rounded-md border border-border-subtle bg-surface px-2 py-3.5 text-center font-display text-lg font-bold uppercase tracking-wide text-ink transition-colors",
                 hoverClass,
               ]}
             >
@@ -188,13 +212,6 @@ const isActive = (href: string): boolean =>
 
     <div class="mt-auto flex flex-col gap-3 pt-8">
       <RandomFightButton variant="mobile" />
-      <a
-        href="/archivo"
-        data-menu-link
-        class="flex items-center justify-center gap-2 rounded-md bg-crimson px-4 py-4 font-display text-xl font-bold uppercase tracking-wider text-ink transition-colors hover:bg-crimson-hover"
-      >
-        Explorar análisis
-      </a>
     </div>
   </nav>
 </div>
@@ -278,8 +295,8 @@ const isActive = (href: string): boolean =>
       { signal },
     );
 
-    // Al pasar a ≥768px con el menú abierto, se cierra.
-    window.matchMedia("(min-width: 48rem)").addEventListener(
+    // Al pasar a ≥1024px (lg) con el menú abierto, se cierra.
+    window.matchMedia("(min-width: 64rem)").addEventListener(
       "change",
       (event) => {
         if (event.matches) closeMenu(false);
@@ -288,6 +305,12 @@ const isActive = (href: string): boolean =>
     );
   }
 
+  function cleanupMobileMenu() {
+    controller?.abort();
+    controller = undefined;
+    setScrollLock(false);
+  }
+
   document.addEventListener("astro:page-load", initMobileMenu);
-  document.addEventListener("astro:before-swap", () => setScrollLock(false));
+  document.addEventListener("astro:before-swap", cleanupMobileMenu);
 </script>

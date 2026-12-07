@@ -3,6 +3,7 @@ import "../styles/global.css";
 import { ClientRouter } from "astro:transitions";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import CommandPalette from "../components/CommandPalette.astro";
 
 interface Props {
   title: string;
@@ -53,18 +54,36 @@ const fullTitle = title.includes("Ring Táctico") ? title : `${title} | Ring Tá
       <slot />
     </main>
     <Footer />
+    <CommandPalette />
+
+    <!-- Botón flotante discreto para volver arriba -->
+    <button
+      id="back-to-top"
+      type="button"
+      data-visible="false"
+      aria-label="Volver arriba"
+      class="back-to-top fixed right-4 bottom-5 z-30 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-subtle bg-surface/90 px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-widest text-ink-muted shadow-lg shadow-black/45 backdrop-blur-md hover:border-crimson hover:text-ink sm:right-6 sm:bottom-6"
+    >
+      <span aria-hidden="true">↑</span>
+      <span>Subir</span>
+    </button>
 
     <script>
       /*
        * Scroll Reveal: añade `.is-visible` a cada [data-reveal] al entrar en
        * pantalla. `data-reveal-delay` (ms) escalona la aparición.
-       * Se reinicia en cada `astro:page-load` (carga inicial + navegación).
+       * Se reinicia en cada `astro:page-load` y limpia su observer en `astro:before-swap`.
        */
-      let observer: IntersectionObserver | undefined;
+      let revealObserver: IntersectionObserver | undefined;
       const MAX_DELAY_MS = 1200;
 
+      function cleanupReveal() {
+        revealObserver?.disconnect();
+        revealObserver = undefined;
+      }
+
       function initReveal() {
-        observer?.disconnect();
+        cleanupReveal();
 
         const items = document.querySelectorAll<HTMLElement>("[data-reveal]:not(.is-visible)");
         if (items.length === 0) return;
@@ -75,7 +94,7 @@ const fullTitle = title.includes("Ring Táctico") ? title : `${title} | Ring Tá
           return;
         }
 
-        observer = new IntersectionObserver(
+        revealObserver = new IntersectionObserver(
           (entries, obs) => {
             for (const entry of entries) {
               if (!entry.isIntersecting) continue;
@@ -91,10 +110,11 @@ const fullTitle = title.includes("Ring Táctico") ? title : `${title} | Ring Tá
           { rootMargin: "0px 0px -8% 0px", threshold: 0.12 },
         );
 
-        items.forEach((el) => observer?.observe(el));
+        items.forEach((el) => revealObserver?.observe(el));
       }
 
       document.addEventListener("astro:page-load", initReveal);
+      document.addEventListener("astro:before-swap", cleanupReveal);
 
       /*
        * Spotlight táctico: actualiza --spot-x y --spot-y en tarjetas editoriales
@@ -138,6 +158,56 @@ const fullTitle = title.includes("Ring Táctico") ? title : `${title} | Ring Tá
 
       document.addEventListener("astro:page-load", initSpotlight);
       document.addEventListener("astro:before-swap", cleanupSpotlight);
+
+      /*
+       * Botón flotante "↑ Subir": aparece tras bajar > 480px y regresa arriba suavemente.
+       */
+      let backToTopController: AbortController | undefined;
+
+      function cleanupBackToTop() {
+        backToTopController?.abort();
+        backToTopController = undefined;
+      }
+
+      function initBackToTop() {
+        cleanupBackToTop();
+
+        const btn = document.getElementById("back-to-top");
+        if (!btn) return;
+
+        backToTopController = new AbortController();
+        const { signal } = backToTopController;
+
+        let ticking = false;
+        const updateVisibility = () => {
+          ticking = false;
+          const visible = window.scrollY > 480;
+          btn.setAttribute("data-visible", visible ? "true" : "false");
+          btn.setAttribute("aria-hidden", visible ? "false" : "true");
+          btn.tabIndex = visible ? 0 : -1;
+        };
+
+        const onScroll = () => {
+          if (ticking) return;
+          ticking = true;
+          window.requestAnimationFrame(updateVisibility);
+        };
+
+        btn.addEventListener(
+          "click",
+          () => {
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+          },
+          { signal },
+        );
+
+        window.addEventListener("scroll", onScroll, { passive: true, signal });
+        updateVisibility();
+      }
+
+      document.addEventListener("astro:page-load", initBackToTop);
+      document.addEventListener("astro:before-swap", cleanupBackToTop);
     </script>
   </body>
 </html>
